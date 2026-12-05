@@ -13,7 +13,9 @@
     "migrate:deploy": "prisma migrate deploy",
     "migrate:reset": "prisma migrate reset --force",
     "generate:offline": "node scripts/generate-offline.cjs",
-    "migrate:offline": "node scripts/migrate-offline.cjs"
+    "migrate:offline": "node scripts/migrate-offline.cjs",
+    "migrate:create:offline": "node scripts/schema-diff.cjs create",
+    "migrate:check:offline": "node scripts/schema-diff.cjs check"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",
@@ -29,6 +31,8 @@
     "prisma": "7.10.1",
     "typescript": "6.0.3",
     "@prisma/client-generator-ts": "7.10.1",
-    "@prisma/internals": "7.10.1"
+    "@prisma/internals": "7.10.1",
+    "@prisma/schema-engine-wasm": "8.1.0-1.d1b3f377ca835d73fd50954a5e22128b9ebdd6b8",
+    "@prisma/driver-adapter-utils": "7.10.1"
   }
 }

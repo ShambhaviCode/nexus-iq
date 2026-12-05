@@ -26,7 +26,7 @@ CREATE TABLE "refresh_tokens" (
     "id" UUID NOT NULL,
     "user_id" UUID NOT NULL,
     "family_id" UUID NOT NULL,
-    "token_hash" CHAR(64) NOT NULL,
+    "token_hash" VARCHAR(64) NOT NULL,
     "expires_at" TIMESTAMPTZ(3) NOT NULL,
     "revoked_at" TIMESTAMPTZ(3),
     "revocation_reason" "RefreshTokenRevocationReason",
@@ -182,10 +182,11 @@ ALTER TABLE "audit_logs" ADD CONSTRAINT "audit_logs_workspace_id_fkey" FOREIGN K
 -- AddForeignKey
 ALTER TABLE "audit_logs" ADD CONSTRAINT "audit_logs_actor_user_id_fkey" FOREIGN KEY ("actor_user_id") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
--- Hand-written constraints (not expressible in Prisma schema; Prisma diff ignores CHECK constraints)
+-- Hand-written constraints: not expressible in the Prisma schema, and ignored by Prisma diff
 ALTER TABLE "users" ADD CONSTRAINT "users_email_lowercase_chk" CHECK ("email" = lower("email"));
 ALTER TABLE "refresh_tokens" ADD CONSTRAINT "refresh_tokens_expiry_chk" CHECK ("expires_at" > "created_at");
 ALTER TABLE "refresh_tokens" ADD CONSTRAINT "refresh_tokens_revocation_consistency_chk"
   CHECK (("revoked_at" IS NULL) = ("revocation_reason" IS NULL));
 ALTER TABLE "organizations" ADD CONSTRAINT "organizations_slug_format_chk" CHECK ("slug" ~ '^[a-z0-9]+(-[a-z0-9]+)*$');
 ALTER TABLE "workspaces" ADD CONSTRAINT "workspaces_slug_format_chk" CHECK ("slug" ~ '^[a-z0-9]+(-[a-z0-9]+)*$');
+ALTER TABLE "refresh_tokens" ADD CONSTRAINT "refresh_tokens_token_hash_format_chk" CHECK ("token_hash" ~ '^[0-9a-f]{64}$');
