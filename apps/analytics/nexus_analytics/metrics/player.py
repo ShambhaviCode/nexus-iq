@@ -16,7 +16,7 @@ KDA = define(
     definition="(kills + assists) / deaths, aggregated over the window.",
     inputs=["players[].kills", "players[].deaths", "players[].assists"],
     method="(sum kills + sum assists) / max(1, sum deaths). Aggregate ratio, not a mean of per-game ratios.",
-    unit="ratio",
+    unit="number",
     missing_data="K/D/A are required by the contract; every game contributes.",
 )
 CS_PER_MIN = define(

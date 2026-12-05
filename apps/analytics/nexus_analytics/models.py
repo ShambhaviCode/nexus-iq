@@ -31,7 +31,8 @@ EVENT_TYPES: tuple[EventType, ...] = (
 )
 Severity = Literal["error", "warning", "info"]
 Confidence = Literal["high", "medium", "low"]
-Unit = Literal["ratio", "count", "gold", "seconds", "per_minute", "ratio_delta"]
+# "number" = a plain unitless quantity that is not a proportion (e.g. KDA).
+Unit = Literal["ratio", "count", "gold", "seconds", "per_minute", "ratio_delta", "number"]
 Reliability = Literal["stable", "experimental"]
 
 

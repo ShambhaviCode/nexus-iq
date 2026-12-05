@@ -32,6 +32,8 @@ export const envSchema = z
 
     COOKIE_SECURE: booleanFromString.optional(),
     COOKIE_DOMAIN: z.string().min(1).optional(),
+    /** Path prefix under which browsers reach the API (e.g. "/api" behind the web app's rewrite). */
+    COOKIE_PATH_PREFIX: z.string().regex(/^(\/[A-Za-z0-9_-]+)*$/, "must be empty or like /api").default(""),
     CORS_ORIGINS: csv.pipe(z.array(z.url())).optional(),
 
     ARGON2_MEMORY_KIB: z.coerce.number().int().min(19456).default(19456),

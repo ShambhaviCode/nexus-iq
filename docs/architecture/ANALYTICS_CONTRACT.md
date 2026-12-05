@@ -62,10 +62,11 @@ Player rows leave team columns empty and vice versa. CSV cannot express draft or
 `MetricResult`:
 ```jsonc
 { "metricId": "objectives.first_dragon_rate", "version": 1, "label": "First dragon rate",
-  "value": 0.62, "unit": "ratio|count|gold|seconds|per_minute|ratio_delta",
+  "value": 0.62, "unit": "ratio|count|gold|seconds|per_minute|ratio_delta|number",
   "sampleSize": 13, "coverage": 0.93, "confidence": "high|medium|low",
   "sourceMatchIds": ["…"], "missingReason": null, "detail": { } }
 ```
+`ratio` is a proportion in [0,1] (displayed as %); `number` is a plain unitless quantity such as KDA.
 `value` is `null` when no game in the window has the required inputs; `missingReason` then explains why.
 
 Confidence (deterministic, also documented in ARCHITECTURE §5): high = n ≥ 10 and coverage ≥ 0.9; medium = n ≥ 5 and coverage ≥ 0.6; else low. `n` = games with the required inputs; coverage = n / games in window.

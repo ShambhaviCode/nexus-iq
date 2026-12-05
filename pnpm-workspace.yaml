@@ -7,3 +7,6 @@ onlyBuiltDependencies:
   - argon2
   - "@swc/core"
   - esbuild
+  - sharp
+  - "@tailwindcss/oxide"
+  - unrs-resolver

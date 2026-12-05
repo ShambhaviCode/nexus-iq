@@ -3,8 +3,8 @@ import { type AppConfig } from "../config/env.schema";
 
 export const ACCESS_COOKIE = "nx_access";
 export const REFRESH_COOKIE = "nx_refresh";
-/** Refresh cookie is only sent to the endpoints that consume it. */
-export const REFRESH_COOKIE_PATH = "/v1/auth";
+/** Refresh cookie is only sent to the endpoints that consume it (behind any configured path prefix). */
+export const refreshCookiePath = (config: AppConfig) => `${config.COOKIE_PATH_PREFIX}/v1/auth`;
 export const TOKEN_TRANSPORT_HEADER = "x-nexus-token-transport";
 
 /** Browsers get HttpOnly cookies (tokens never exposed to JS); programmatic clients opt into body transport. */
@@ -30,14 +30,14 @@ export function setSessionCookies(
   res.cookie(REFRESH_COOKIE, session.refreshToken, {
     ...base(config),
     sameSite: "strict",
-    path: REFRESH_COOKIE_PATH,
+    path: refreshCookiePath(config),
     expires: session.refreshTokenExpiresAt,
   });
 }
 
 export function clearSessionCookies(res: Response, config: AppConfig): void {
   res.clearCookie(ACCESS_COOKIE, { ...base(config), sameSite: "lax", path: "/" });
-  res.clearCookie(REFRESH_COOKIE, { ...base(config), sameSite: "strict", path: REFRESH_COOKIE_PATH });
+  res.clearCookie(REFRESH_COOKIE, { ...base(config), sameSite: "strict", path: refreshCookiePath(config) });
 }
 
 /** cookie-parser types cookies as `any`; narrow to a non-empty string before use. */

@@ -182,6 +182,10 @@ def _win_rate(d, df: pl.DataFrame, window: int) -> MetricResult:
     )
 
 
+def _side_win_rate(d, side_df: pl.DataFrame) -> MetricResult:
+    return _win_rate(d, side_df, side_df.height)
+
+
 def _conditional(d, df: pl.DataFrame, condition: pl.Expr, success: pl.Expr, missing: str) -> MetricResult:
     known = df.filter(pl.col("gd15").is_not_null())
     qualifying = known.filter(condition)
@@ -215,11 +219,12 @@ def _duration(d, df: pl.DataFrame, won: bool) -> MetricResult:
             missing_reason=f"no {'wins' if won else 'losses'} in window",
         )
     values = sub["duration_s"].to_numpy()
+    # Population = wins (or losses); every game has a duration, so coverage is complete.
     return make_result(
         d,
         float(values.mean()),
         n=sub.height,
-        window=df.height,
+        window=sub.height,
         source_ids=ids(sub),
         detail={"medianSeconds": float(pl.Series(values).median() or 0)},
     )
@@ -240,8 +245,10 @@ def team_metrics(df: pl.DataFrame) -> list[MetricResult]:
     w = df.height
     out = [
         _win_rate(WIN_RATE, df, w),
-        _win_rate(WIN_RATE_BLUE, df.filter(pl.col("side") == "BLUE"), w),
-        _win_rate(WIN_RATE_RED, df.filter(pl.col("side") == "RED"), w),
+        # Side splits: the population is the side's games, all of which have side + result, so
+        # coverage is complete and confidence depends on the side's own sample size.
+        _side_win_rate(WIN_RATE_BLUE, df.filter(pl.col("side") == "BLUE")),
+        _side_win_rate(WIN_RATE_RED, df.filter(pl.col("side") == "RED")),
     ]
     out += [rate(d, df, col) for col, d in FIRST_DEFS.items()]
     out += [share(d, df, col, f"opp_{col}", _SHARES[col][2]) for col, d in SHARE_DEFS.items()]

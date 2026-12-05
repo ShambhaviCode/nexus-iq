@@ -1,5 +1,7 @@
 import { type ArgumentsHost, Catch, type ExceptionFilter, HttpException, HttpStatus, Logger } from "@nestjs/common";
+import * as Sentry from "@sentry/nestjs";
 import type { Request, Response } from "express";
+import { telemetry } from "../../observability/instrument";
 import { type Problem } from "@nexus/shared";
 import { AppError, ValidationFailedError } from "./app-error";
 
@@ -34,6 +36,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
 
     if (problem.status >= 500) {
       this.logger.error({ err: exception, requestId }, "Unhandled error");
+      if (telemetry.sentry) Sentry.captureException(exception, { tags: { requestId: requestId ?? "unknown" } });
     }
 
     res.status(problem.status).type("application/problem+json").json(problem);

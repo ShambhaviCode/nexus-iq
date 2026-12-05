@@ -148,3 +148,25 @@ def test_team_identified_by_team_id_when_present():
     raw["teams"][1]["teamId"] = "uuid-b"
     r = scouting_report(parse(raw), "uuid-a")
     assert r.team_name == "Alpha"
+
+
+def test_subset_metrics_report_complete_coverage_for_their_own_population(demo_matches):
+    """Side splits and win/loss durations are measured over their own subset, which always has the
+    inputs: coverage must be 1.0 so confidence depends only on the subset's sample size.
+    Regression: coverage was computed against the whole window, wrongly marking e.g. blue-side
+    win rate as low-sample."""
+    team = demo_matches[0].teams[0].name
+    report = scouting_report(demo_matches, team)
+    by_id = {m.metric_id: m for m in report.metrics}
+    subset_metrics = (
+        "results.win_rate_blue",
+        "results.win_rate_red",
+        "tempo.avg_duration_wins",
+        "tempo.avg_duration_losses",
+    )
+    for metric_id in subset_metrics:
+        m = by_id[metric_id]
+        assert m.value is not None, metric_id
+        assert m.coverage == 1.0, metric_id
+        if m.sample_size >= 10:
+            assert m.confidence == "high", metric_id
