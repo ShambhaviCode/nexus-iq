@@ -2,7 +2,8 @@
 #   docker compose -f infrastructure/docker/docker-compose.yml up -d postgres redis
 #   docker compose -f infrastructure/docker/docker-compose.yml run --rm migrate
 #   docker compose -f infrastructure/docker/docker-compose.yml up api
-# Status: NOT yet executed (no Docker daemon in the build sandbox); CI builds the images.
+#   docker compose -f infrastructure/docker/docker-compose.yml up web     # → http://localhost:3000
+# Status: images are built in CI; the full compose stack has not been executed in the build sandbox (no Docker daemon).
 name: nexus-iq
 
 services:
@@ -39,6 +40,10 @@ services:
       postgres: { condition: service_healthy }
     profiles: ["tools"]
 
+  analytics:
+    build: { context: ../../apps/analytics, dockerfile: ../../infrastructure/docker/analytics.Dockerfile }
+    ports: ["8000:8000"]
+
   api:
     build: { context: ../.., dockerfile: infrastructure/docker/api.Dockerfile, target: runtime }
     environment:
@@ -46,13 +51,25 @@ services:
       PORT: "4000"
       DATABASE_URL: postgresql://nexus:${POSTGRES_PASSWORD:-nexus_dev_password}@postgres:5432/nexus
       REDIS_URL: redis://redis:6379
+      ANALYTICS_BASE_URL: http://analytics:8000
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET (>=32 chars) in your shell or .env}
-      CORS_ORIGINS: http://localhost:3000
+      COOKIE_PATH_PREFIX: /api
       COOKIE_SECURE: "false"
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     ports: ["4000:4000"]
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
+      analytics: { condition: service_started }
+
+  web:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/web.Dockerfile
+      args: { API_ORIGIN: "http://api:4000" }
+    ports: ["3000:3000"]
+    depends_on:
+      api: { condition: service_started }
 
 volumes:
   pgdata:

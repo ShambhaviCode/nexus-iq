@@ -20,13 +20,14 @@
 ```
 
 ## 3. Visual system
-- **Base**: shadcn/ui (new-york style) on Tailwind 4 CSS variables; dark theme default (analysts work in dim rooms during scrims), light theme supported.
+- **Base**: shadcn/ui-style components (new-york conventions, hand-written on Radix because the shadcn registry was unreachable from the build environment) on Tailwind 4 CSS variables. Dark-only by design (analysts work in dim rooms); print styles switch to light for reports.
 - **Side colours** are semantic tokens, not raw hex: `--side-blue` (#3B82F6 family) and `--side-red` (#EF4444 family). They are always paired with a text label ("Blue"/"Red") so colour is never the only signal.
-- **Typography**: Inter for UI, tabular numerals (`font-variant-numeric: tabular-nums`) on every stat.
+- **Typography**: Geist Sans / Geist Mono (bundled via the `geist` package), tabular numerals on every stat.
+- **Palette**: graphite/charcoal surfaces (oklch 0.15–0.23), restrained electric-lime accent (`--primary`), semantic side colours.
 - **Confidence styling**: `high` normal weight; `medium` normal with dotted underline + tooltip; `low` muted colour + "Low sample" chip.
 
 ## 4. Component inventory (reusable)
-`StatValue` (value + n + coverage + confidence), `MetricCard`, `SideBadge`, `DemoBadge`, `DataTable` (sortable, accessible), `GoldDiffChart` (Recharts, values from API only), `ObjectiveBar`, `EmptyState`, `ErrorState` (shows `requestId`), `LoadingSkeleton`, `FileDropzone`, `RoleGate` (hides actions the user's role cannot perform).
+`StatValue` (value + n + coverage + confidence), `MetricCard`, `SideBadge`, `DemoBadge`, `DataTable` (sortable, accessible), `GoldCurveChart` / `MatchGoldChart` / `ObjectiveTimingChart` / `ChampionUsageChart` (Apache ECharts, SVG renderer, values from API only), `EventTimeline` (D3 scales + SVG), `ObjectiveBar`, `EmptyState`, `ErrorState` (shows `requestId`), `LoadingSkeleton`, `FileDropzone`, `RoleGate` (hides actions the user's role cannot perform).
 
 ## 5. States (required for every data view)
 | State | Treatment |
@@ -38,7 +39,7 @@
 | Unavailable | For unconfigured providers (AI, GRID): what is missing and who can configure it |
 
 ## 6. Motion
-Framer Motion (`motion` package) for tab/panel transitions and evidence panel reveal only; durations ≤ 200 ms; respects `prefers-reduced-motion`.
+Framer Motion (published as the `motion` package) for tab/panel transitions and evidence panel reveal only; durations ≤ 200 ms; respects `prefers-reduced-motion`.
 
 ## 7. Accessibility
 Radix primitives via shadcn; visible focus rings; charts have a data-table alternative and `aria-label` summaries; colour contrast ≥ 4.5:1; all interactive targets ≥ 40 px on touch layouts.

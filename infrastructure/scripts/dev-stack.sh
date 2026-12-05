@@ -25,11 +25,11 @@ start() {
   else
     pnpm --dir "$ROOT" --filter @nexus/database migrate:deploy
   fi
-  (cd "$ROOT/apps/analytics" && setsid nohup uv run uvicorn nexus_analytics.main:app --host 127.0.0.1 --port 8000 > "$LOG_DIR/analytics.log" 2>&1 < /dev/null &)
+  (cd "$ROOT/apps/analytics" && setsid -f nohup uv run uvicorn nexus_analytics.main:app --host 127.0.0.1 --port 8000 > "$LOG_DIR/analytics.log" 2>&1 < /dev/null &)
   wait_for "$ANALYTICS_BASE_URL/health" && echo "analytics: up"
-  (cd "$ROOT" && setsid nohup node apps/api/dist/src/main.js > "$LOG_DIR/api.log" 2>&1 < /dev/null &)
+  (cd "$ROOT" && setsid -f nohup node apps/api/dist/src/main.js > "$LOG_DIR/api.log" 2>&1 < /dev/null &)
   wait_for "http://127.0.0.1:4000/health/ready" && echo "api: up (docs http://127.0.0.1:4000/docs)"
-  (cd "$ROOT/apps/web" && setsid nohup npx next start --port 3000 > "$LOG_DIR/web.log" 2>&1 < /dev/null &)
+  (cd "$ROOT/apps/web" && setsid -f nohup npx next start --port 3000 > "$LOG_DIR/web.log" 2>&1 < /dev/null &)
   wait_for "http://127.0.0.1:3000/login" && echo "web: up http://127.0.0.1:3000"
 }
 

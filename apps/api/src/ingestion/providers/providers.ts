@@ -28,18 +28,25 @@ export class DemoDatasetProvider implements MatchDataProvider {
 }
 
 /**
- * GRID (official esports data platform). Access requires a commercial agreement, API credentials and
- * authorised documentation, none of which are available to this project. No endpoints are assumed or
- * called; this adapter only reports its status so the UI can show what is missing.
+ * GRID — official League of Legends esports data partner. Access routes (verified Dec 2026, see
+ * docs/engineering/DATA_SOURCES.md): Riot Games Open Access powered by GRID (free, self-serve API key for
+ * students/researchers/hobbyists/early-stage developers; Central Data Feed + Series State API; live data
+ * delayed 5 minutes) and the LoL Data Portal / commercial API for professional teams.
+ *
+ * This project has no GRID API key and no access to GRID's API documentation, so no endpoints are assumed or
+ * called. The adapter only reports its status; the client is implemented against the official docs once a
+ * key is issued (it will map GRID series/game state into nexus.match-dataset/v1 and reuse the ingestion pipeline).
  */
 export class GridProvider implements MatchDataProvider {
   readonly id = GRID_PROVIDER_ID;
-  readonly name = "GRID";
-  readonly description = "Official match data via GRID. Requires an authorised GRID account and API credentials.";
+  readonly name = "GRID (official LoL esports data)";
+  readonly description =
+    "Official match data from GRID, Riot Games' esports data partner. Available via Riot Games Open Access (self-serve API key) or GRID's commercial/team access.";
   status(): ProviderStatus {
     return {
       status: "NOT_CONFIGURED",
-      reason: "No GRID credentials or authorised API documentation are available. Use JSON/CSV import until access is granted.",
+      reason:
+        "No GRID API key is configured and the adapter has not been built against GRID's authorised documentation yet. Register at https://grid.gg/riot-open-access/ (Open Access) or contact GRID for team access; until then use JSON/CSV import.",
     };
   }
 }

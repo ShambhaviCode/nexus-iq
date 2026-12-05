@@ -1,0 +1,24 @@
+# AWS Amplify Hosting (SSR) build for apps/web. Set these in the Amplify console (App settings → Environment variables):
+#   API_ORIGIN   https://api.<your-domain>   (the ECS/ALB API endpoint; used by the /api/* rewrite)
+#   AMPLIFY_MONOREPO_APP_ROOT=apps/web
+version: 1
+applications:
+  - appRoot: apps/web
+    frontend:
+      phases:
+        preBuild:
+          commands:
+            - corepack enable && corepack prepare pnpm@10.28.0 --activate
+            - cd ../.. && pnpm install --frozen-lockfile --filter @nexus/web...
+            - cd ../.. && pnpm --filter @nexus/shared --filter @nexus/draft-engine build
+        build:
+          commands:
+            - pnpm run build
+      artifacts:
+        baseDirectory: .next
+        files:
+          - "**/*"
+      cache:
+        paths:
+          - .next/cache/**/*
+          - ../../node_modules/.pnpm/**/*

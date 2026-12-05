@@ -101,6 +101,46 @@ jobs:
           LOG_LEVEL: warn
         run: bash infrastructure/scripts/smoke-test.sh
 
+  e2e:
+    name: End-to-end (Playwright, full stack)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    needs: [node]
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_USER: nexus, POSTGRES_PASSWORD: nexus_dev_password, POSTGRES_DB: nexus }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U nexus" --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+    env:
+      DATABASE_URL: postgresql://nexus:nexus_dev_password@localhost:5432/nexus
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - uses: astral-sh/setup-uv@v5
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @nexus/database generate
+      - run: pnpm build
+      - run: (cd apps/analytics && uv sync --frozen)
+      - name: Start stack (migrate → analytics → API → web)
+        run: bash infrastructure/scripts/dev-stack.sh start
+      - run: pnpm --filter @nexus/web exec playwright install --with-deps chromium
+      - name: Playwright
+        run: pnpm --filter @nexus/web test:e2e
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            apps/web/playwright-report
+            apps/web/test-results
+            /tmp/nexus-logs
+
   analytics:
     name: Analytics service (ruff, pytest)
     runs-on: ubuntu-24.04
@@ -125,3 +165,4 @@ jobs:
       - run: docker build -f infrastructure/docker/api.Dockerfile --target runtime -t nexus-api:ci .
       - run: docker build -f infrastructure/docker/api.Dockerfile --target migrator -t nexus-migrator:ci .
       - run: docker build -f infrastructure/docker/analytics.Dockerfile -t nexus-analytics:ci apps/analytics
+      - run: docker build -f infrastructure/docker/web.Dockerfile -t nexus-web:ci .
