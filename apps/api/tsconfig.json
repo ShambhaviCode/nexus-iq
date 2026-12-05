@@ -1,5 +1,5 @@
 {
   "extends": "@nexus/config/tsconfig.node.json",
-  "compilerOptions": { "outDir": "dist", "rootDir": ".", "types": ["node", "vitest/globals"] },
+  "compilerOptions": { "outDir": "dist", "rootDir": ".", "types": ["node", "multer", "vitest/globals"] },
   "include": ["src", "test", "*.mts"]
 }

@@ -6,7 +6,7 @@ import {
   UserRepository,
   WorkspaceRepository,
 } from "../../persistence/repositories";
-import { PrismaHealthProbe, PrismaLifecycle, prismaClientProvider } from "./prisma.provider";
+import { PRISMA, PrismaHealthProbe, PrismaLifecycle, prismaClientProvider } from "./prisma.provider";
 import {
   PrismaAuditLogRepository,
   PrismaRefreshTokenRepository,
@@ -25,6 +25,7 @@ import {
     { provide: AuditLogRepository, useClass: PrismaAuditLogRepository },
     { provide: DatabaseHealthProbe, useClass: PrismaHealthProbe },
   ],
-  exports: [UserRepository, RefreshTokenRepository, WorkspaceRepository, AuditLogRepository, DatabaseHealthProbe],
+  // PRISMA is exported for product modules (DomainModule), which query tenant-scoped data directly.
+  exports: [PRISMA, UserRepository, RefreshTokenRepository, WorkspaceRepository, AuditLogRepository, DatabaseHealthProbe],
 })
 export class PrismaPersistenceModule {}

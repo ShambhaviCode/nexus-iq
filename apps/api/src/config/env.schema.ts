@@ -41,6 +41,21 @@ export const envSchema = z
     RATE_LIMIT_GLOBAL_PER_MINUTE: z.coerce.number().int().min(1).default(300),
     RATE_LIMIT_AUTH_PER_MINUTE: z.coerce.number().int().min(1).default(10),
 
+    /** Internal URL of the Python analytics service (FastAPI). */
+    ANALYTICS_BASE_URL: z.url().default("http://127.0.0.1:8000"),
+    ANALYTICS_TIMEOUT_MS: z.coerce.number().int().min(500).max(120_000).default(20_000),
+    /** Optional: enables the AI coach. Without it the feature reports AI_PROVIDER_NOT_CONFIGURED. */
+    ANTHROPIC_API_KEY: z.string().min(20).optional(),
+    ANTHROPIC_MODEL: z.string().min(3).default("claude-sonnet-5-5"),
+    ANTHROPIC_MAX_TOKENS: z.coerce.number().int().min(512).max(16_000).default(4096),
+    /** Optional path to the synthetic demo dataset JSON; enables "Load demo data". */
+    DEMO_DATASET_PATH: z.string().min(1).optional(),
+    /** Run the BullMQ ingestion worker inside the API process (set false when running dist/src/worker.js separately). */
+    WORKER_ENABLED: booleanFromString.default(true),
+    IMPORT_MAX_BYTES: z.coerce.number().int().min(1024).max(50 * 1024 * 1024).default(15 * 1024 * 1024),
+    SENTRY_DSN: z.url().optional(),
+    OTEL_EXPORTER_OTLP_ENDPOINT: z.url().optional(),
+
     LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
     SWAGGER_ENABLED: booleanFromString.optional(),
   })

@@ -1,5 +1,6 @@
 import "reflect-metadata";
 import { randomBytes } from "node:crypto";
+import path from "node:path";
 import { Test } from "@nestjs/testing";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import type { DynamicModule, Type } from "@nestjs/common";
@@ -11,6 +12,8 @@ import { configureApp } from "../../src/bootstrap";
 import { Clock } from "../../src/common/time/clock";
 import { type AppConfig, loadConfig } from "../../src/config/env.schema";
 import { InMemoryStore, createInMemoryPersistenceModule } from "./in-memory-persistence";
+import { LlmClient, LlmClientFactory } from "../../src/intelligence/llm/llm-client";
+import { IngestionQueue } from "../../src/ingestion/ingestion.queue";
 
 export class MutableClock extends Clock {
   private offsetMs = 0;
@@ -34,6 +37,8 @@ export interface AuditRow {
 }
 
 export interface TestContext {
+  /** Waits for background ingestion jobs (domain mode). */
+  drainIngestion(): Promise<void>;
   app: NestExpressApplication;
   config: AppConfig;
   clock: MutableClock;
@@ -46,9 +51,34 @@ export interface TestContext {
 
 export const persistenceMode = (): "memory" | "prisma" => (process.env["TEST_PERSISTENCE"] === "prisma" ? "prisma" : "memory");
 
-const TABLES = ["audit_logs", "refresh_tokens", "workspace_members", "workspaces", "organization_members", "organizations", "users"];
+const TABLES = [
+  "intelligence_queries",
+  "reports",
+  "draft_scenarios",
+  "data_quality_issues",
+  "gold_frames",
+  "match_events",
+  "match_draft_actions",
+  "match_participants",
+  "match_team_stats",
+  "matches",
+  "series",
+  "tournaments",
+  "players",
+  "teams",
+  "import_payloads",
+  "import_batches",
+  "audit_logs", "refresh_tokens", "workspace_members", "workspaces", "organization_members", "organizations", "users"];
 
-export async function createTestApp(envOverrides: Record<string, string> = {}): Promise<TestContext> {
+export interface TestAppOptions {
+  /** Replaces the Anthropic client (domain mode only). `null` = AI not configured. */
+  llm?: LlmClient | null;
+}
+
+export const DEMO_DATASET_PATH = path.resolve(__dirname, "../../../analytics/fixtures/demo/demo-dataset.json");
+export const DEMO_CSV_PATH = path.resolve(__dirname, "../../../analytics/fixtures/demo/demo-rows.csv");
+
+export async function createTestApp(envOverrides: Record<string, string> = {}, options: TestAppOptions = {}): Promise<TestContext> {
   const mode = persistenceMode();
   const config = loadConfig({
     NODE_ENV: "test",
@@ -59,6 +89,8 @@ export async function createTestApp(envOverrides: Record<string, string> = {}): 
     COOKIE_SECURE: "false",
     RATE_LIMIT_AUTH_PER_MINUTE: "1000",
     RATE_LIMIT_GLOBAL_PER_MINUTE: "10000",
+    ANALYTICS_BASE_URL: process.env["TEST_ANALYTICS_URL"] ?? "http://127.0.0.1:8000",
+    DEMO_DATASET_PATH,
     ...envOverrides,
   });
 
@@ -72,10 +104,14 @@ export async function createTestApp(envOverrides: Record<string, string> = {}): 
   }
 
   const clock = new MutableClock();
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule.register(config, persistence)] })
+  let builder = Test.createTestingModule({ imports: [AppModule.register(config, persistence, { domain: mode === "prisma" })] })
     .overrideProvider(Clock)
-    .useValue(clock)
-    .compile();
+    .useValue(clock);
+  if (mode === "prisma" && options.llm !== undefined) {
+    const llm = options.llm;
+    builder = builder.overrideProvider(LlmClientFactory).useValue({ create: () => llm });
+  }
+  const moduleRef = await builder.compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>({ logger: false });
   configureApp(app, config);
   await app.init();
@@ -85,6 +121,7 @@ export async function createTestApp(envOverrides: Record<string, string> = {}): 
   await pg?.connect();
 
   return {
+    drainIngestion: () => app.get(IngestionQueue).drain(),
     app,
     config,
     clock,

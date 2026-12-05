@@ -66,8 +66,10 @@ const wipe = (url) => withClient(url, (c) => c.query('DROP SCHEMA IF EXISTS "pub
  */
 function normalisedDump(url) {
   const dump = execFileSync("pg_dump", ["--schema-only", "--no-owner", "--no-privileges", "--exclude-table=_prisma_migrations", url]).toString();
+  const handWritten = /ADD CONSTRAINT \w+_(chk CHECK|tenant_fkey FOREIGN KEY)/;
   return dump
     .split(/;\s*\n/)
+    .filter((stmt) => !handWritten.test(stmt.replace(/\s+/g, " ")))
     .map((stmt) =>
       stmt
         .split("\n")
@@ -76,7 +78,7 @@ function normalisedDump(url) {
         .map((l) => l.trim().replace(/,$/, ""))
         .join("\n"),
     )
-    .filter((stmt) => stmt && !/^CREATE SCHEMA|^COMMENT ON SCHEMA/.test(stmt) && !/ADD CONSTRAINT \w+_chk CHECK/.test(stmt))
+    .filter((stmt) => stmt && !/^CREATE SCHEMA|^COMMENT ON SCHEMA/.test(stmt))
     .sort();
 }
 

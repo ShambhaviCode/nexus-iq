@@ -49,6 +49,10 @@ model User {
   workspaceMembers      WorkspaceMember[]      @relation("WorkspaceMemberUser")
   workspaceMembersAdded WorkspaceMember[]      @relation("WorkspaceMemberAddedBy")
   auditLogs             AuditLog[]
+  importBatches         ImportBatch[]
+  draftScenarios        DraftScenario[]
+  intelligenceQueries   IntelligenceQuery[]
+  reports               Report[]
 
   @@map("users")
 }
@@ -118,6 +122,22 @@ model Workspace {
   members      WorkspaceMember[]
   auditLogs    AuditLog[]
 
+  teams               Team[]
+  players             Player[]
+  tournaments         Tournament[]
+  series              Series[]
+  matches             Match[]
+  matchTeamStats      MatchTeamStats[]
+  matchParticipants   MatchParticipant[]
+  matchDraftActions   MatchDraftAction[]
+  matchEvents         MatchEvent[]
+  goldFrames          GoldFrame[]
+  importBatches       ImportBatch[]
+  dataQualityIssues   DataQualityIssue[]
+  draftScenarios      DraftScenario[]
+  intelligenceQueries IntelligenceQuery[]
+  reports             Report[]
+
   @@unique([organizationId, slug])
   @@index([organizationId])
   @@map("workspaces")
@@ -165,4 +185,455 @@ model AuditLog {
   @@index([actorUserId, createdAt(sort: Desc)])
   @@index([action, createdAt(sort: Desc)])
   @@map("audit_logs")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Competitive data (Phase 3). Every table carries workspace_id for tenant
+// filtering without joins; unique keys are composite with workspace_id.
+// ─────────────────────────────────────────────────────────────────────────────
+
+enum Side {
+  BLUE
+  RED
+}
+
+enum PlayerRole {
+  TOP
+  JUNGLE
+  MID
+  BOTTOM
+  SUPPORT
+}
+
+enum SeriesFormat {
+  BO1
+  BO3
+  BO5
+}
+
+enum DraftActionType {
+  BAN
+  PICK
+}
+
+enum MatchEventType {
+  KILL
+  TOWER
+  INHIBITOR
+  DRAGON
+  ELDER
+  HERALD
+  VOID_GRUBS
+  BARON
+}
+
+enum ImportStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  COMPLETED_WITH_ERRORS
+  FAILED
+}
+
+enum IssueSeverity {
+  ERROR
+  WARNING
+  INFO
+}
+
+enum IntelligenceStatus {
+  SUCCEEDED
+  FAILED
+}
+
+enum ReportStatus {
+  READY
+  ARCHIVED
+}
+
+model Team {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  workspaceId    String   @map("workspace_id") @db.Uuid
+  name           String   @db.VarChar(120)
+  /// lower-cased, whitespace-collapsed name used for identity across imports
+  normalizedName String   @map("normalized_name") @db.VarChar(120)
+  shortName      String?  @map("short_name") @db.VarChar(12)
+  isDemo         Boolean  @default(false) @map("is_demo")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  workspace      Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  players        Player[]
+  blueMatches    Match[]            @relation("MatchBlueTeam")
+  redMatches     Match[]            @relation("MatchRedTeam")
+  wonMatches     Match[]            @relation("MatchWinner")
+  teamStats      MatchTeamStats[]
+  participants   MatchParticipant[]
+  draftActions   MatchDraftAction[]
+  events         MatchEvent[]
+  reports        Report[]
+
+  @@unique([workspaceId, normalizedName])
+  @@unique([workspaceId, id])
+  @@map("teams")
+}
+
+model Player {
+  id               String     @id @default(uuid(7)) @db.Uuid
+  workspaceId      String     @map("workspace_id") @db.Uuid
+  handle           String     @db.VarChar(60)
+  normalizedHandle String     @map("normalized_handle") @db.VarChar(60)
+  primaryRole      PlayerRole @map("primary_role")
+  currentTeamId    String?    @map("current_team_id") @db.Uuid
+  isDemo           Boolean    @default(false) @map("is_demo")
+  createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  workspace    Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  currentTeam  Team?              @relation(fields: [currentTeamId], references: [id], onDelete: SetNull)
+  participants MatchParticipant[]
+
+  @@unique([workspaceId, normalizedHandle])
+  @@unique([workspaceId, id])
+  @@index([workspaceId, currentTeamId])
+  @@map("players")
+}
+
+model Tournament {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  workspaceId    String   @map("workspace_id") @db.Uuid
+  name           String   @db.VarChar(160)
+  normalizedName String   @map("normalized_name") @db.VarChar(160)
+  season         String   @default("") @db.VarChar(40)
+  region         String?  @db.VarChar(40)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  series    Series[]
+  matches   Match[]
+
+  @@unique([workspaceId, normalizedName, season])
+  @@map("tournaments")
+}
+
+model Series {
+  id               String       @id @default(uuid(7)) @db.Uuid
+  workspaceId      String       @map("workspace_id") @db.Uuid
+  tournamentId     String?      @map("tournament_id") @db.Uuid
+  format           SeriesFormat
+  sourceProvider   String       @map("source_provider") @db.VarChar(40)
+  sourceExternalId String       @map("source_external_id") @db.VarChar(120)
+  createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  workspace  Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  tournament Tournament? @relation(fields: [tournamentId], references: [id], onDelete: SetNull)
+  matches    Match[]
+
+  @@unique([workspaceId, sourceProvider, sourceExternalId])
+  @@map("series")
+}
+
+/// One game (map). Provenance: import batch, source provider + external id, content hash.
+model Match {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  workspaceId      String   @map("workspace_id") @db.Uuid
+  tournamentId     String   @map("tournament_id") @db.Uuid
+  seriesId         String?  @map("series_id") @db.Uuid
+  gameNumber       Int?     @map("game_number")
+  patch            String   @db.VarChar(16)
+  playedAt         DateTime @map("played_at") @db.Timestamptz(3)
+  durationSeconds  Int      @map("duration_seconds")
+  blueTeamId       String   @map("blue_team_id") @db.Uuid
+  redTeamId        String   @map("red_team_id") @db.Uuid
+  winnerTeamId     String   @map("winner_team_id") @db.Uuid
+  importBatchId    String   @map("import_batch_id") @db.Uuid
+  sourceProvider   String   @map("source_provider") @db.VarChar(40)
+  sourceExternalId String   @map("source_external_id") @db.VarChar(120)
+  /// SHA-256 of the canonical match JSON; unchanged hash on re-import ⇒ skipped as duplicate
+  contentHash      String   @map("content_hash") @db.VarChar(64)
+  isDemo           Boolean  @default(false) @map("is_demo")
+  hasDraft         Boolean  @map("has_draft")
+  hasGoldTimeline  Boolean  @map("has_gold_timeline")
+  hasEvents        Boolean  @map("has_events")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  workspace    Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  tournament   Tournament         @relation(fields: [tournamentId], references: [id], onDelete: Restrict)
+  series       Series?            @relation(fields: [seriesId], references: [id], onDelete: SetNull)
+  blueTeam     Team               @relation("MatchBlueTeam", fields: [blueTeamId], references: [id], onDelete: Restrict)
+  redTeam      Team               @relation("MatchRedTeam", fields: [redTeamId], references: [id], onDelete: Restrict)
+  winnerTeam   Team               @relation("MatchWinner", fields: [winnerTeamId], references: [id], onDelete: Restrict)
+  importBatch  ImportBatch        @relation(fields: [importBatchId], references: [id], onDelete: Restrict)
+  teamStats    MatchTeamStats[]
+  participants MatchParticipant[]
+  draftActions MatchDraftAction[]
+  events       MatchEvent[]
+  goldFrames   GoldFrame[]
+
+  @@unique([workspaceId, sourceProvider, sourceExternalId])
+  @@unique([workspaceId, id])
+  @@index([workspaceId, blueTeamId, playedAt])
+  @@index([workspaceId, redTeamId, playedAt])
+  @@index([workspaceId, playedAt])
+  @@index([workspaceId, patch])
+  @@index([seriesId])
+  @@index([importBatchId])
+  @@map("matches")
+}
+
+model MatchTeamStats {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  matchId     String   @map("match_id") @db.Uuid
+  workspaceId String   @map("workspace_id") @db.Uuid
+  teamId      String   @map("team_id") @db.Uuid
+  side        Side
+  won         Boolean
+  kills       Int?
+  deaths      Int?
+  towers      Int?
+  inhibitors  Int?
+  dragons     Int?
+  heralds     Int?
+  voidGrubs   Int?     @map("void_grubs")
+  barons      Int?
+  elders      Int?
+  firstBlood  Boolean? @map("first_blood")
+  firstTower  Boolean? @map("first_tower")
+  firstDragon Boolean? @map("first_dragon")
+  firstHerald Boolean? @map("first_herald")
+  firstBaron  Boolean? @map("first_baron")
+  goldAt10    Int?     @map("gold_at_10")
+  goldAt15    Int?     @map("gold_at_15")
+  goldAt20    Int?     @map("gold_at_20")
+  totalGold   Int?     @map("total_gold")
+  /// Bans when no ordered draft exists (CSV imports)
+  bans        String[] @db.VarChar(40)
+
+  match     Match     @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  team      Team      @relation(fields: [teamId], references: [id], onDelete: Restrict)
+
+  @@unique([matchId, side])
+  @@index([workspaceId, teamId])
+  @@map("match_team_stats")
+}
+
+model MatchParticipant {
+  id                String     @id @default(uuid(7)) @db.Uuid
+  matchId           String     @map("match_id") @db.Uuid
+  workspaceId       String     @map("workspace_id") @db.Uuid
+  teamId            String     @map("team_id") @db.Uuid
+  playerId          String     @map("player_id") @db.Uuid
+  side              Side
+  role              PlayerRole
+  champion          String     @db.VarChar(40)
+  won               Boolean
+  kills             Int
+  deaths            Int
+  assists           Int
+  cs                Int?
+  gold              Int?
+  damageToChampions Int?       @map("damage_to_champions")
+  visionScore       Int?       @map("vision_score")
+  csAt10            Int?       @map("cs_at_10")
+  goldAt10          Int?       @map("gold_at_10")
+
+  match     Match     @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  team      Team      @relation(fields: [teamId], references: [id], onDelete: Restrict)
+  player    Player    @relation(fields: [playerId], references: [id], onDelete: Restrict)
+
+  @@unique([matchId, side, role])
+  @@index([workspaceId, playerId])
+  @@index([workspaceId, champion])
+  @@index([workspaceId, teamId])
+  @@map("match_participants")
+}
+
+model MatchDraftAction {
+  id          String          @id @default(uuid(7)) @db.Uuid
+  matchId     String          @map("match_id") @db.Uuid
+  workspaceId String          @map("workspace_id") @db.Uuid
+  teamId      String          @map("team_id") @db.Uuid
+  sequence    Int
+  side        Side
+  action      DraftActionType
+  champion    String          @db.VarChar(40)
+
+  match     Match     @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  team      Team      @relation(fields: [teamId], references: [id], onDelete: Restrict)
+
+  @@unique([matchId, sequence])
+  @@index([workspaceId, teamId, action])
+  @@index([workspaceId, champion])
+  @@map("match_draft_actions")
+}
+
+model MatchEvent {
+  id               String         @id @default(uuid(7)) @db.Uuid
+  matchId          String         @map("match_id") @db.Uuid
+  workspaceId      String         @map("workspace_id") @db.Uuid
+  teamId           String         @map("team_id") @db.Uuid
+  side             Side
+  type             MatchEventType
+  timestampSeconds Int            @map("timestamp_seconds")
+  subtype          String?        @db.VarChar(40)
+  count            Int?
+
+  match     Match     @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  team      Team      @relation(fields: [teamId], references: [id], onDelete: Restrict)
+
+  @@index([matchId, timestampSeconds])
+  @@index([workspaceId, type])
+  @@map("match_events")
+}
+
+model GoldFrame {
+  matchId     String @map("match_id") @db.Uuid
+  minute      Int
+  workspaceId String @map("workspace_id") @db.Uuid
+  blueGold    Int    @map("blue_gold")
+  redGold     Int    @map("red_gold")
+
+  match     Match     @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@id([matchId, minute])
+  @@map("gold_frames")
+}
+
+/// One upload or provider pull. File-level idempotency via (workspace, checksum).
+model ImportBatch {
+  id             String       @id @default(uuid(7)) @db.Uuid
+  workspaceId    String       @map("workspace_id") @db.Uuid
+  provider       String       @db.VarChar(40)
+  format         String       @db.VarChar(16)
+  fileName       String       @map("file_name") @db.VarChar(255)
+  checksumSha256 String       @map("checksum_sha256") @db.VarChar(64)
+  sizeBytes      Int          @map("size_bytes")
+  status         ImportStatus @default(PENDING)
+  isDemo         Boolean      @default(false) @map("is_demo")
+  matchesCreated Int          @default(0) @map("matches_created")
+  matchesUpdated Int          @default(0) @map("matches_updated")
+  matchesSkipped Int          @default(0) @map("matches_skipped")
+  matchesFailed  Int          @default(0) @map("matches_failed")
+  attempts       Int          @default(0)
+  errorMessage   String?      @map("error_message") @db.VarChar(1000)
+  /// Opaque summary from normalisation (dataset metadata, counts). Written once, displayed as-is.
+  summary        Json?        @db.JsonB
+  createdById    String?      @map("created_by_id") @db.Uuid
+  startedAt      DateTime?    @map("started_at") @db.Timestamptz(3)
+  finishedAt     DateTime?    @map("finished_at") @db.Timestamptz(3)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  workspace Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy User?              @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  payload   ImportPayload?
+  issues    DataQualityIssue[]
+  matches   Match[]
+
+  @@unique([workspaceId, checksumSha256])
+  @@index([workspaceId, createdAt(sort: Desc)])
+  @@index([status, updatedAt])
+  @@map("import_batches")
+}
+
+/// Raw uploaded content, kept separate so batch listings never load it. Needed for retries.
+model ImportPayload {
+  importBatchId String @id @map("import_batch_id") @db.Uuid
+  content       String @db.Text
+
+  importBatch ImportBatch @relation(fields: [importBatchId], references: [id], onDelete: Cascade)
+
+  @@map("import_payloads")
+}
+
+model DataQualityIssue {
+  id              String        @id @default(uuid(7)) @db.Uuid
+  importBatchId   String        @map("import_batch_id") @db.Uuid
+  workspaceId     String        @map("workspace_id") @db.Uuid
+  severity        IssueSeverity
+  code            String        @db.VarChar(60)
+  message         String        @db.VarChar(1000)
+  path            String        @db.VarChar(255)
+  matchExternalId String?       @map("match_external_id") @db.VarChar(120)
+
+  importBatch ImportBatch @relation(fields: [importBatchId], references: [id], onDelete: Cascade)
+  workspace   Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([importBatchId, severity])
+  @@map("data_quality_issues")
+}
+
+/// Draft studio scenario. `state` is a versioned draft-engine document (nexus.draft-series/v1),
+/// always loaded whole and validated by replaying it through the engine.
+model DraftScenario {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  workspaceId String   @map("workspace_id") @db.Uuid
+  name        String   @db.VarChar(120)
+  notes       String?  @db.VarChar(4000)
+  state       Json     @db.JsonB
+  createdById String?  @map("created_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy User?     @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, updatedAt(sort: Desc)])
+  @@map("draft_scenarios")
+}
+
+/// Immutable audit record of one AI exchange: prompt version, tool calls, evidence, validated answer.
+model IntelligenceQuery {
+  id            String             @id @default(uuid(7)) @db.Uuid
+  workspaceId   String             @map("workspace_id") @db.Uuid
+  userId        String?            @map("user_id") @db.Uuid
+  question      String             @db.VarChar(2000)
+  context       Json?              @db.JsonB
+  status        IntelligenceStatus
+  promptId      String             @map("prompt_id") @db.VarChar(60)
+  promptVersion Int                @map("prompt_version")
+  promptHash    String             @map("prompt_hash") @db.VarChar(64)
+  model         String             @db.VarChar(80)
+  toolCalls     Json               @map("tool_calls") @db.JsonB
+  evidence      Json               @db.JsonB
+  answer        Json?              @db.JsonB
+  confidence    String?            @db.VarChar(10)
+  errorCode     String?            @map("error_code") @db.VarChar(60)
+  inputTokens   Int?               @map("input_tokens")
+  outputTokens  Int?               @map("output_tokens")
+  latencyMs     Int                @map("latency_ms")
+  createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, createdAt(sort: Desc)])
+  @@map("intelligence_queries")
+}
+
+/// Generated scouting report. `content` is a versioned document of sections that each cite evidence.
+model Report {
+  id          String       @id @default(uuid(7)) @db.Uuid
+  workspaceId String       @map("workspace_id") @db.Uuid
+  teamId      String?      @map("team_id") @db.Uuid
+  title       String       @db.VarChar(200)
+  kind        String       @db.VarChar(40)
+  status      ReportStatus @default(READY)
+  content     Json         @db.JsonB
+  createdById String?      @map("created_by_id") @db.Uuid
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  team      Team?     @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  createdBy User?     @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, createdAt(sort: Desc)])
+  @@map("reports")
 }

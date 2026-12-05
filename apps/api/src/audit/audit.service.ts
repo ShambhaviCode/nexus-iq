@@ -13,6 +13,13 @@ export const AuditAction = {
   MemberAdded: "workspace.member.added",
   MemberRoleChanged: "workspace.member.role_changed",
   MemberRemoved: "workspace.member.removed",
+  ImportCreated: "data.import.created",
+  ImportRetried: "data.import.retried",
+  DraftScenarioSaved: "draft.scenario.saved",
+  DraftScenarioDeleted: "draft.scenario.deleted",
+  ReportGenerated: "report.generated",
+  ReportDeleted: "report.deleted",
+  IntelligenceQueried: "intelligence.query",
 } as const;
 export type AuditActionName = (typeof AuditAction)[keyof typeof AuditAction];
 

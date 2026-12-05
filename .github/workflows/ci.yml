@@ -66,12 +66,28 @@ jobs:
       - name: Re-running migrations is a no-op
         run: pnpm --filter @nexus/database migrate:deploy
 
+      - name: Offline drift check (WASM engine + pg_dump comparison)
+        working-directory: packages/database
+        env:
+          SHADOW_DATABASE_URL: postgresql://nexus:nexus_ci_password@localhost:5432/nexus_ci_shadow
+        run: |
+          psql "$DATABASE_URL" -c "CREATE DATABASE nexus_ci_shadow"
+          node scripts/schema-diff.cjs check
+
       - run: pnpm build
       - run: pnpm typecheck
       - run: pnpm lint
       - name: Unit + e2e tests (in-memory persistence)
         run: pnpm test
-      - name: Integration tests (Prisma + PostgreSQL + Redis)
+
+      - uses: astral-sh/setup-uv@v5
+      - name: Start analytics service
+        working-directory: apps/analytics
+        run: |
+          uv sync --frozen
+          nohup uv run uvicorn nexus_analytics.main:app --host 127.0.0.1 --port 8000 > /tmp/analytics.log 2>&1 &
+          for i in $(seq 1 40); do curl -fsS http://127.0.0.1:8000/health && break; sleep 0.5; done
+      - name: Integration tests (Prisma + PostgreSQL + Redis + analytics service)
         run: pnpm --filter @nexus/api test:integration
 
       - name: API boots against migrated database and serves health + auth
@@ -85,6 +101,21 @@ jobs:
           LOG_LEVEL: warn
         run: bash infrastructure/scripts/smoke-test.sh
 
+  analytics:
+    name: Analytics service (ruff, pytest)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/analytics
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run pytest -q
+
   docker:
     name: Docker image builds
     runs-on: ubuntu-24.04
@@ -93,3 +124,4 @@ jobs:
       - uses: actions/checkout@v4
       - run: docker build -f infrastructure/docker/api.Dockerfile --target runtime -t nexus-api:ci .
       - run: docker build -f infrastructure/docker/api.Dockerfile --target migrator -t nexus-migrator:ci .
+      - run: docker build -f infrastructure/docker/analytics.Dockerfile -t nexus-analytics:ci apps/analytics

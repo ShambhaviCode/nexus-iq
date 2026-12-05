@@ -28,10 +28,14 @@ export default [
   {
     files: ["test/**/*.ts"],
     rules: {
-      // supertest response bodies are untyped JSON by design; assertions validate them.
+      // Test-only: supertest response bodies are untyped JSON by design; the assertions validate them.
+      // Production code (src/**) keeps every rule.
+      "@typescript-eslint/no-explicit-any": "off",
       "@typescript-eslint/no-unsafe-member-access": "off",
       "@typescript-eslint/no-unsafe-assignment": "off",
       "@typescript-eslint/no-unsafe-argument": "off",
+      "@typescript-eslint/no-unsafe-call": "off",
+      "@typescript-eslint/no-unsafe-return": "off",
       "@typescript-eslint/require-await": "off",
     },
   },

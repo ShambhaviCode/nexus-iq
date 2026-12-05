@@ -37,13 +37,13 @@ export class RedisThrottlerStorage implements ThrottlerStorage {
   ): Promise<ThrottlerStorageRecord> {
     const base = `${this.prefix}:${throttlerName}:${key}`;
     const block = blockDuration > 0 ? blockDuration : ttl;
-    const raw = (await this.redis.eval(SCRIPT, 2, `${base}:hits`, `${base}:block`, ttl, limit, block)) as [
-      number,
-      number,
-      number,
-      number,
-    ];
-    const [hits, hitsTtlMs, blocked, blockTtlMs] = raw;
+    const raw: unknown = await this.redis.eval(SCRIPT, 2, `${base}:hits`, `${base}:block`, ttl, limit, block);
+    if (!Array.isArray(raw)) throw new Error("Unexpected throttler script result");
+    const values: unknown[] = Array.from(raw);
+    const [hits, hitsTtlMs, blocked, blockTtlMs] = values;
+    if (typeof hits !== "number" || typeof hitsTtlMs !== "number" || typeof blocked !== "number" || typeof blockTtlMs !== "number") {
+      throw new Error("Unexpected throttler script result");
+    }
     return {
       totalHits: hits,
       timeToExpire: Math.max(0, Math.ceil(hitsTtlMs / 1000)),

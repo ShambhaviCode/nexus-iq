@@ -4,6 +4,7 @@ import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
 import type { Redis } from "ioredis";
 import { LoggerModule } from "nestjs-pino";
 import { AuthModule } from "./auth/auth.module";
+import { DomainModule } from "./domain.module";
 import { JwtAuthGuard } from "./auth/jwt-auth.guard";
 import { ProblemDetailsFilter } from "./common/errors/problem-details.filter";
 import { buildLoggerParams } from "./common/logging/logger.config";
@@ -19,11 +20,17 @@ import { WorkspacesModule } from "./workspaces/workspaces.module";
 /**
  * Root module. Persistence is injected so production binds Prisma and tests can bind an alternative
  * implementation of the same repository ports. The persistence module must be @Global and export
- * every abstract repository in src/persistence/repositories.ts.
+ * every abstract repository in src/persistence/repositories.ts. Product (domain) modules additionally
+ * require the Prisma persistence module.
  */
+export interface AppModuleOptions {
+  /** Product modules need Prisma. Phase 2a auth/tenancy tests can run without them on in-memory persistence. */
+  domain: boolean;
+}
+
 @Module({})
 export class AppModule {
-  static register(config: AppConfig, persistence: Type | DynamicModule): DynamicModule {
+  static register(config: AppConfig, persistence: Type | DynamicModule, options: AppModuleOptions = { domain: true }): DynamicModule {
     return {
       module: AppModule,
       imports: [
@@ -38,6 +45,7 @@ export class AppModule {
         persistence,
         AuthModule,
         WorkspacesModule,
+        ...(options.domain ? [DomainModule] : []),
       ],
       controllers: [HealthController],
       providers: [
