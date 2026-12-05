@@ -1,0 +1,20 @@
+{
+  "name": "nexus-iq",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "engines": { "node": ">=22.18.0" },
+  "scripts": {
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "lint": "turbo run lint",
+    "test": "turbo run test",
+    "db:migrate": "pnpm --filter @nexus/database migrate:deploy",
+    "db:migrate:dev": "pnpm --filter @nexus/database migrate:dev",
+    "dev:services": "bash infrastructure/scripts/dev-services.sh start",
+    "dev:api": "pnpm --filter @nexus/api dev"
+  },
+  "devDependencies": {
+    "turbo": "2.11.13",
+    "typescript": "6.0.3"
+  }
+}

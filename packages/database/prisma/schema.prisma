@@ -1,0 +1,168 @@
+// Nexus IQ — identity & tenancy schema (Phase 2a).
+// Competitive-data tables are added in Phase 3 migrations.
+// Conventions: UUIDv7 primary keys, snake_case table/column names, timestamptz.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum OrganizationRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+enum WorkspaceRole {
+  OWNER
+  ADMIN
+  ANALYST
+  COACH
+  VIEWER
+}
+
+enum RefreshTokenRevocationReason {
+  ROTATED
+  LOGOUT
+  REUSE_DETECTED
+  PASSWORD_CHANGED
+}
+
+model User {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  /// Always stored lower-cased; enforced by CHECK constraint in migration.
+  email        String    @unique @db.VarChar(320)
+  passwordHash String    @map("password_hash") @db.Text
+  displayName  String    @map("display_name") @db.VarChar(120)
+  disabledAt   DateTime? @map("disabled_at") @db.Timestamptz(3)
+  lastLoginAt  DateTime? @map("last_login_at") @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  refreshTokens         RefreshToken[]
+  organizationMembers   OrganizationMember[]
+  workspaceMembers      WorkspaceMember[]      @relation("WorkspaceMemberUser")
+  workspaceMembersAdded WorkspaceMember[]      @relation("WorkspaceMemberAddedBy")
+  auditLogs             AuditLog[]
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id               String                        @id @default(uuid(7)) @db.Uuid
+  userId           String                        @map("user_id") @db.Uuid
+  /// All tokens descending from one login share a family; reuse of any revoked member revokes the family.
+  familyId         String                        @map("family_id") @db.Uuid
+  /// SHA-256 (hex) of the opaque token. The raw token is never stored.
+  tokenHash        String                        @unique @map("token_hash") @db.Char(64)
+  expiresAt        DateTime                      @map("expires_at") @db.Timestamptz(3)
+  revokedAt        DateTime?                     @map("revoked_at") @db.Timestamptz(3)
+  revocationReason RefreshTokenRevocationReason? @map("revocation_reason")
+  replacedById     String?                       @unique @map("replaced_by_id") @db.Uuid
+  userAgent        String?                       @map("user_agent") @db.VarChar(512)
+  ipAddress        String?                       @map("ip_address") @db.VarChar(64)
+  createdAt        DateTime                      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  replacedBy RefreshToken? @relation("RefreshTokenRotation", fields: [replacedById], references: [id], onDelete: SetNull)
+  replaces   RefreshToken? @relation("RefreshTokenRotation")
+
+  @@index([userId])
+  @@index([familyId])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}
+
+model Organization {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  name      String   @db.VarChar(120)
+  slug      String   @unique @db.VarChar(80)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  members    OrganizationMember[]
+  workspaces Workspace[]
+  auditLogs  AuditLog[]
+
+  @@map("organizations")
+}
+
+model OrganizationMember {
+  organizationId String           @map("organization_id") @db.Uuid
+  userId         String           @map("user_id") @db.Uuid
+  role           OrganizationRole
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([organizationId, userId])
+  @@index([userId])
+  @@map("organization_members")
+}
+
+model Workspace {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  name           String   @db.VarChar(120)
+  slug           String   @db.VarChar(80)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  members      WorkspaceMember[]
+  auditLogs    AuditLog[]
+
+  @@unique([organizationId, slug])
+  @@index([organizationId])
+  @@map("workspaces")
+}
+
+model WorkspaceMember {
+  workspaceId String        @map("workspace_id") @db.Uuid
+  userId      String        @map("user_id") @db.Uuid
+  role        WorkspaceRole
+  addedById   String?       @map("added_by_id") @db.Uuid
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation("WorkspaceMemberUser", fields: [userId], references: [id], onDelete: Cascade)
+  addedBy   User?     @relation("WorkspaceMemberAddedBy", fields: [addedById], references: [id], onDelete: SetNull)
+
+  @@id([workspaceId, userId])
+  @@index([userId])
+  @@index([workspaceId, role])
+  @@map("workspace_members")
+}
+
+/// Append-only. Never store secrets, tokens, password hashes or raw request bodies in metadata.
+model AuditLog {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String?  @map("organization_id") @db.Uuid
+  workspaceId    String?  @map("workspace_id") @db.Uuid
+  actorUserId    String?  @map("actor_user_id") @db.Uuid
+  action         String   @db.VarChar(80)
+  entityType     String   @map("entity_type") @db.VarChar(60)
+  entityId       String?  @map("entity_id") @db.VarChar(64)
+  metadata       Json?    @db.JsonB
+  requestId      String?  @map("request_id") @db.VarChar(64)
+  ipAddress      String?  @map("ip_address") @db.VarChar(64)
+  userAgent      String?  @map("user_agent") @db.VarChar(512)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  workspace    Workspace?    @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+  actor        User?         @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, createdAt(sort: Desc)])
+  @@index([organizationId, createdAt(sort: Desc)])
+  @@index([actorUserId, createdAt(sort: Desc)])
+  @@index([action, createdAt(sort: Desc)])
+  @@map("audit_logs")
+}

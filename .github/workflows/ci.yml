@@ -1,0 +1,95 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  node:
+    name: Build, migrate, typecheck, lint, test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: nexus
+          POSTGRES_PASSWORD: nexus_ci_password
+          POSTGRES_DB: nexus_ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U nexus -d nexus_ci"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      # Fresh, empty database: proves migrations apply from zero, not just onto a dev database.
+      DATABASE_URL: postgresql://nexus:nexus_ci_password@localhost:5432/nexus_ci
+      TEST_DATABASE_URL: postgresql://nexus:nexus_ci_password@localhost:5432/nexus_ci
+      TEST_REDIS_URL: redis://localhost:6379/15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Prisma generate
+        run: pnpm --filter @nexus/database generate
+
+      - name: Verify database is empty
+        run: |
+          n=$(psql "$DATABASE_URL" -Atc "select count(*) from information_schema.tables where table_schema='public'")
+          echo "tables before migrate: $n"; test "$n" = "0"
+
+      - name: Apply migrations to empty database
+        run: pnpm --filter @nexus/database migrate:deploy
+
+      - name: Migration drift check (migrations must equal schema.prisma)
+        working-directory: packages/database
+        run: pnpm exec prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+
+      - name: Re-running migrations is a no-op
+        run: pnpm --filter @nexus/database migrate:deploy
+
+      - run: pnpm build
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - name: Unit + e2e tests (in-memory persistence)
+        run: pnpm test
+      - name: Integration tests (Prisma + PostgreSQL + Redis)
+        run: pnpm --filter @nexus/api test:integration
+
+      - name: API boots against migrated database and serves health + auth
+        env:
+          NODE_ENV: production
+          PORT: "4010"
+          REDIS_URL: redis://localhost:6379/14
+          JWT_ACCESS_SECRET: ci-only-secret-0123456789abcdef0123456789
+          CORS_ORIGINS: http://localhost:3000
+          COOKIE_SECURE: "true"
+          LOG_LEVEL: warn
+        run: bash infrastructure/scripts/smoke-test.sh
+
+  docker:
+    name: Docker image builds
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f infrastructure/docker/api.Dockerfile --target runtime -t nexus-api:ci .
+      - run: docker build -f infrastructure/docker/api.Dockerfile --target migrator -t nexus-migrator:ci .
