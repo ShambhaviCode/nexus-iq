@@ -61,7 +61,14 @@ jobs:
 
       - name: Migration drift check (migrations must equal schema.prisma)
         working-directory: packages/database
-        run: pnpm exec prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+        # The migrations add composite tenant foreign keys (`*_tenant_fkey`) that Prisma cannot model.
+        # The only permitted difference is Prisma proposing to drop exactly those; anything else fails.
+        run: |
+          pnpm exec prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script > /tmp/drift.sql
+          cat /tmp/drift.sql
+          unexpected=$(grep -vE '^\s*$|^--|^ALTER TABLE "[a-z_]+" DROP CONSTRAINT "[a-z_]+_tenant_fkey";$' /tmp/drift.sql || true)
+          if [ -n "$unexpected" ]; then echo "::error::Schema drift beyond documented tenant FKs:"; echo "$unexpected"; exit 1; fi
+          echo "No drift besides $(grep -c '_tenant_fkey' /tmp/drift.sql) documented tenant foreign keys."
 
       - name: Re-running migrations is a no-op
         run: pnpm --filter @nexus/database migrate:deploy
