@@ -134,9 +134,10 @@ jobs:
       - run: pnpm --filter @nexus/database generate
       - run: pnpm build
       - run: (cd apps/analytics && uv sync --frozen)
-      - name: Start stack (migrate → analytics → API → web)
-        run: bash infrastructure/scripts/dev-stack.sh start
       - run: pnpm --filter @nexus/web exec playwright install --with-deps chromium
+      - name: Start stack (migrate → analytics → API → web)
+        env: { EXTERNAL_SERVICES: "1" }
+        run: bash infrastructure/scripts/dev-stack.sh start
       - name: Playwright
         run: pnpm --filter @nexus/web test:e2e
       - if: failure()

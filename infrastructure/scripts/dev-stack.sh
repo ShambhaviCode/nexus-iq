@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Starts the whole Nexus IQ stack locally without Docker:
 #   PostgreSQL + Redis (native) → migrations → analytics (FastAPI :8000) → API (:4000) → web (:3000)
-# Usage: bash infrastructure/scripts/dev-stack.sh [start|stop]
+# Usage: bash infrastructure/scripts/dev-stack.sh [start|stop]   (EXTERNAL_SERVICES=1 to reuse running Postgres/Redis)
 # Requires: built workspace packages (pnpm build), uv, a JWT secret in apps/api/.env or the environment.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -19,7 +19,10 @@ export API_ORIGIN="${API_ORIGIN:-http://127.0.0.1:4000}"
 wait_for() { for _ in $(seq 1 80); do curl -fsS "$1" >/dev/null 2>&1 && return 0; sleep 0.5; done; echo "timeout waiting for $1"; return 1; }
 
 start() {
-  bash "$ROOT/infrastructure/scripts/dev-services.sh" start
+  # EXTERNAL_SERVICES=1: PostgreSQL and Redis are already provided (e.g. CI service containers, docker compose).
+  if [ "${EXTERNAL_SERVICES:-0}" != "1" ]; then
+    bash "$ROOT/infrastructure/scripts/dev-services.sh" start
+  fi
   if [ "${OFFLINE_PRISMA:-0}" = "1" ]; then
     node "$ROOT/packages/database/scripts/migrate-offline.cjs"
   else
