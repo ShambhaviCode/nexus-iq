@@ -14,3 +14,12 @@ apps/web/.next/
 apps/web/playwright-report/
 apps/web/test-results/
 apps/web/next-env.d.ts
+
+# Sky's The Limit 2026 hackathon GRID data: licensed, must never be committed (see cloud9esports/stl-hackathon-2026-grid-starter LICENSE)
+stl-hackathon-2026-grid-starter/
+*.zst
+*.jsonl
+*.parquet
+*.sqlite
+*.duckdb
+.grid-cache/
