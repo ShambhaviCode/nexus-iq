@@ -7,7 +7,10 @@ import {
   type TeamKey,
   type UnavailableReason,
   championIdFromName,
+  currentGame,
+  lockedChampions,
 } from "@nexus/draft-engine";
+import type { TeamScoutingReport } from "@nexus/shared";
 
 export interface DraftSlot {
   /** 1-based step in the sequence. */
@@ -71,6 +74,18 @@ export function toChampionIds(names: readonly string[]): string[] {
     if (id && !ids.includes(id)) ids.push(id);
   }
   return ids;
+}
+
+export function scoutingBanPool(champions: TeamScoutingReport["champions"]) {
+  return champions.map((c) => ({ champion: championIdFromName(c.champion) ?? c.champion, games: c.picks, wins: c.wins }));
+}
+
+export function draftUnavailable(series: SeriesState | null, team: TeamKey | null): string[] {
+  if (!series) return [];
+  const used = currentGame(series)?.actions.map((action) => action.championId) ?? [];
+  if (!team) return used;
+  const locks = lockedChampions(series, team);
+  return [...new Set([...used, ...locks.byTeam, ...locks.byOpponent])];
 }
 
 export function matchesSearch(name: string, query: string): boolean {

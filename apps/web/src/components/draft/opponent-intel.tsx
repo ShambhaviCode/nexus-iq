@@ -1,4 +1,5 @@
 "use client";
+import { suggestBans } from "@nexus/draft-engine";
 import type { TeamScoutingReport } from "@nexus/shared";
 import { Radar } from "lucide-react";
 import { ConfidenceChip } from "@/components/metric";
@@ -8,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { champ } from "@/lib/format";
 import { useScouting } from "@/lib/hooks/queries";
 import { cn } from "@/lib/utils";
+import { scoutingBanPool } from "./draft-helpers";
 
 export interface IntelTarget {
   teamId: string;
@@ -43,9 +45,10 @@ export function comfortPicks(report: TeamScoutingReport | undefined, limit = 10)
   return [...report.champions].sort((a, b) => b.picks - a.picks || b.wins - a.wins).slice(0, limit).map((c) => c.champion);
 }
 
-export function OpponentIntel({ workspaceId, targets, target, onTarget }: { workspaceId: string; targets: IntelTarget[]; target: IntelTarget | null; onTarget: (t: IntelTarget) => void }) {
+export function OpponentIntel({ workspaceId, targets, target, onTarget, unavailable = [] }: { workspaceId: string; targets: IntelTarget[]; target: IntelTarget | null; onTarget: (t: IntelTarget) => void; unavailable?: string[] }) {
   const scouting = useScouting(workspaceId, target?.teamId, {});
   const winRate = scouting.data?.metrics.find((m) => m.metricId === "results.win_rate");
+  const suggestedBans = suggestBans({ opponentPool: scoutingBanPool(scouting.data?.champions ?? []), unavailable });
 
   return (
     <Card>
@@ -93,6 +96,11 @@ export function OpponentIntel({ workspaceId, targets, target, onTarget }: { work
               </span>
               {winRate ? <ConfidenceChip confidence={winRate.confidence} /> : null}
             </div>
+            <CountList
+              title="Suggested bans"
+              note="Deterministic: usage × smoothed win rate"
+              items={suggestedBans.map((c) => ({ label: champ(c.champion), value: c.reason }))}
+            />
             <CountList
               title="Most picked"
               note="picks · wins"

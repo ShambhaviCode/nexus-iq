@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { ChampionGrid } from "@/components/draft/champion-grid";
 import { DraftBoard } from "@/components/draft/draft-board";
-import { toChampionIds } from "@/components/draft/draft-helpers";
+import { draftUnavailable, toChampionIds } from "@/components/draft/draft-helpers";
 import { FearlessPanel } from "@/components/draft/fearless-panel";
 import { type IntelTarget, OpponentIntel, comfortPicks } from "@/components/draft/opponent-intel";
 import { type LoadedScenario, ScenariosPanel } from "@/components/draft/scenarios-panel";
@@ -117,6 +117,11 @@ export default function DraftStudioPage() {
   const target = targets.find((t) => t.teamId === intelPick) ?? targets[0] ?? null;
   const intel = useScouting(ws.id, target?.teamId, {});
   const comfortIds = useMemo(() => new Set(toChampionIds(comfortPicks(intel.data))), [intel.data]);
+  const targetName = target?.name.trim().toLowerCase();
+  const targetTeam = targetName && series
+    ? targetName === series.config.teams.b.name.toLowerCase() ? "b" : targetName === series.config.teams.a.name.toLowerCase() ? "a" : null
+    : null;
+  const unavailable = draftUnavailable(series, targetTeam);
 
   return (
     <>
@@ -155,7 +160,7 @@ export default function DraftStudioPage() {
           )}
         </div>
         <div className="flex flex-col gap-6">
-          <OpponentIntel workspaceId={ws.id} targets={targets} target={target} onTarget={(t) => setIntelPick(t.teamId)} />
+          <OpponentIntel workspaceId={ws.id} targets={targets} target={target} onTarget={(t) => setIntelPick(t.teamId)} unavailable={unavailable} />
           {series ? <FearlessPanel series={series} /> : null}
           <ScenariosPanel
             workspaceId={ws.id}
