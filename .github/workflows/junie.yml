@@ -1,6 +1,7 @@
 # JetBrains Junie coding agent: mention @junie-agent in an issue or issue comment and Junie opens a PR.
 # Only the repository owner can trigger it (public repo: prevents strangers spending the Junie quota).
-# Requires the JUNIE_API_KEY repository secret (generate at https://junie.jetbrains.com/cli).
+# Auth: JUNIE_API_KEY needs an active JetBrains AI subscription. Without one, Junie runs bring-your-own-key
+# with GOOGLE_API_KEY (free Google AI Studio key) on Gemini Flash. Set exactly one of the two secrets.
 name: Junie
 on:
   issue_comment:
@@ -29,4 +30,6 @@ jobs:
         id: junie
         uses: JetBrains/junie-github-action@v1
         with:
-          junie_api_key: ${{ secrets.JUNIE_API_KEY }}
+          junie_api_key: ${{ secrets.JUNIE_API_KEY != '' && secrets.GOOGLE_API_KEY == '' && secrets.JUNIE_API_KEY || '' }}
+          google_api_key: ${{ secrets.GOOGLE_API_KEY }}
+          model: ${{ secrets.GOOGLE_API_KEY != '' && 'gemini-flash' || '' }}
