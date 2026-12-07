@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { FormatsCard } from "@/components/data/formats-card";
+import { GridImportPanel } from "@/components/data/grid-import-panel";
 import { ImportDetailDialog } from "@/components/data/import-detail-dialog";
 import { ImportsTable } from "@/components/data/imports-table";
 import { ProvidersPanel } from "@/components/data/providers-panel";
@@ -23,6 +24,8 @@ export default function DataPage() {
       <ProvidersPanel workspaceId={ws.id} />
       {canImport ? (
         <>
+          <SectionTitle>Official data</SectionTitle>
+          <GridImportPanel workspaceId={ws.id} onOpenBatch={setOpenBatch} />
           <SectionTitle>Import</SectionTitle>
           <UploadPanel workspaceId={ws.id} onOpenBatch={setOpenBatch} />
         </>

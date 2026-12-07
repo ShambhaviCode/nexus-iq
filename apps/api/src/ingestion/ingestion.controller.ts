@@ -1,4 +1,4 @@
-import { Controller, Get, HttpCode, HttpStatus, Param, Post, Query, Res, UploadedFile, UseGuards, UseInterceptors } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query, Res, UploadedFile, UseGuards, UseInterceptors } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { ApiBody, ApiConsumes, ApiTags } from "@nestjs/swagger";
 import type { Response } from "express";
@@ -7,6 +7,9 @@ import {
   type PaginationQuery,
   dataProviderSchema,
   dataQualityIssueSchema,
+  gridImportRequestSchema,
+  gridStatusSchema,
+  type GridImportRequest,
   importBatchSchema,
   paginatedSchema,
   paginationQuerySchema,
@@ -60,6 +63,27 @@ export class IngestionController {
   @ApiZodOk(importBatchSchema)
   async demo(@Scope() scope: WorkspaceScope, @ReqMeta() meta: RequestMeta, @Res({ passthrough: true }) res: Response) {
     const { batch, duplicate } = await this.ingestion.loadDemo(scope, meta);
+    res.status(duplicate ? HttpStatus.OK : HttpStatus.ACCEPTED);
+    return batch;
+  }
+
+  @Get("data-providers/grid")
+  @RequireWorkspaceRole("VIEWER")
+  @ApiZodOk(gridStatusSchema)
+  gridStatus(@Scope() scope: WorkspaceScope) {
+    return this.ingestion.gridStatus(scope);
+  }
+
+  @Post("imports/grid")
+  @RequireWorkspaceRole("ANALYST")
+  @ApiZodOk(importBatchSchema)
+  async grid(
+    @Scope() scope: WorkspaceScope,
+    @Body(new ZodValidationPipe(gridImportRequestSchema)) body: GridImportRequest,
+    @ReqMeta() meta: RequestMeta,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const { batch, duplicate } = await this.ingestion.loadGrid(scope, body, meta);
     res.status(duplicate ? HttpStatus.OK : HttpStatus.ACCEPTED);
     return batch;
   }

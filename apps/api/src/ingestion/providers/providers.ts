@@ -28,29 +28,27 @@ export class DemoDatasetProvider implements MatchDataProvider {
 }
 
 /**
- * GRID — official League of Legends esports data partner. Access routes (verified Dec 2026, see
- * docs/engineering/DATA_SOURCES.md): Riot Games Open Access powered by GRID (free, self-serve API key for
- * students/researchers/hobbyists/early-stage developers; Central Data Feed + Series State API; live data
- * delayed 5 minutes) and the LoL Data Portal / commercial API for professional teams.
- *
- * This project has no GRID API key and no access to GRID's API documentation, so no endpoints are assumed or
- * called. The adapter only reports its status; the client is implemented against the official docs once a
- * key is issued (it will map GRID series/game state into nexus.match-dataset/v1 and reuse the ingestion pipeline).
+ * GRID — official LoL esports data. For the Sky's The Limit 2026 hackathon, Cloud9 distributes GRID's series
+ * event feeds as files (cloud9esports/stl-hackathon-2026-grid-starter), licensed for the hackathon only.
+ * The analytics service reads a local clone (STL_DATA_DIR) and converts series to nexus.match-dataset/v1;
+ * no GRID data is bundled with this project. Status comes from the analytics service at request time.
  */
 export class GridProvider implements MatchDataProvider {
   readonly id = GRID_PROVIDER_ID;
-  readonly name = "GRID (official LoL esports data)";
+  readonly name = "GRID official esports data (LCK, LEC, LTA, LCS)";
   readonly description =
-    "Official match data from GRID, Riot Games' esports data partner. Available via Riot Games Open Access (self-serve API key) or GRID's commercial/team access.";
+    "Official League of Legends match feeds from GRID, provided for the Cloud9 x JetBrains Sky's The Limit 2026 hackathon. Import by team or event; licensed for hackathon use only.";
+  constructor(private readonly live: ProviderStatus | null = null) {}
   status(): ProviderStatus {
-    return {
-      status: "NOT_CONFIGURED",
-      reason:
-        "No GRID API key is configured and the adapter has not been built against GRID's authorised documentation yet. Register at https://grid.gg/riot-open-access/ (Open Access) or contact GRID for team access; until then use JSON/CSV import.",
-    };
+    return (
+      this.live ?? {
+        status: "NOT_CONFIGURED",
+        reason: "The analytics service has no local copy of the GRID hackathon data (STL_DATA_DIR). Use JSON/CSV import or the demo dataset.",
+      }
+    );
   }
 }
 
-export function buildProviders(config: AppConfig): MatchDataProvider[] {
-  return [new FileImportProvider(), new DemoDatasetProvider(config.DEMO_DATASET_PATH), new GridProvider()];
+export function buildProviders(config: AppConfig, grid: ProviderStatus | null = null): MatchDataProvider[] {
+  return [new FileImportProvider(), new DemoDatasetProvider(config.DEMO_DATASET_PATH), new GridProvider(grid)];
 }

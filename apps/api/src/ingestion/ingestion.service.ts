@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { Inject, Injectable } from "@nestjs/common";
 import type { PrismaClient } from "@nexus/database";
-import type { ImportBatchDto } from "@nexus/shared";
+import type { GridImportRequest, ImportBatchDto } from "@nexus/shared";
+import { AnalyticsClient } from "../analytics-client/analytics.client";
 import { AuditAction, AuditService, type RequestMeta } from "../audit/audit.service";
 import { AppError, ConflictError, NotFoundError, ValidationFailedError } from "../common/errors/app-error";
 import { APP_CONFIG } from "../config/config.module";
@@ -10,7 +11,8 @@ import { type AppConfig } from "../config/env.schema";
 import { PRISMA } from "../infrastructure/prisma/prisma.provider";
 import type { WorkspaceScope } from "../workspaces/workspace-scope";
 import { IngestionQueue } from "./ingestion.queue";
-import { DEMO_PROVIDER_ID, FILE_PROVIDER_ID, buildProviders } from "./providers/providers";
+import type { ProviderStatus } from "./providers/match-data-provider";
+import { DEMO_PROVIDER_ID, FILE_PROVIDER_ID, GRID_PROVIDER_ID, buildProviders } from "./providers/providers";
 
 const BATCH_NOT_FOUND = () => new NotFoundError("IMPORT_NOT_FOUND", "Import batch not found");
 
@@ -30,10 +32,42 @@ export class IngestionService {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly queue: IngestionQueue,
     private readonly audit: AuditService,
+    private readonly analytics: AnalyticsClient,
   ) {}
 
-  providers() {
-    return buildProviders(this.config).map((p) => ({ id: p.id, name: p.name, description: p.description, ...p.status() }));
+  async providers() {
+    const grid = await this.gridProviderStatus();
+    return buildProviders(this.config, grid).map((p) => ({ id: p.id, name: p.name, description: p.description, ...p.status() }));
+  }
+
+  private async gridProviderStatus(): Promise<ProviderStatus> {
+    try {
+      const s = await this.analytics.gridStatus();
+      return s.available
+        ? { status: "AVAILABLE", reason: null }
+        : { status: "NOT_CONFIGURED", reason: s.reason ?? "GRID data is not available on the analytics service." };
+    } catch {
+      return { status: "NOT_CONFIGURED", reason: "The analytics service could not be reached to check GRID data." };
+    }
+  }
+
+  async gridStatus(scope: WorkspaceScope) {
+    scope.require("VIEWER");
+    return this.analytics.gridStatus();
+  }
+
+  /** Converts official GRID series (local licensed files, via analytics) and ingests them like any import. */
+  async loadGrid(scope: WorkspaceScope, req: GridImportRequest, meta: RequestMeta): Promise<{ batch: ImportBatchDto; duplicate: boolean }> {
+    scope.require("ANALYST");
+    const status = await this.gridProviderStatus();
+    if (status.status !== "AVAILABLE") throw new AppError(409, "GRID_DATA_UNAVAILABLE", status.reason ?? "GRID data is not available");
+    const { dataset, matchCount } = await this.analytics.gridDataset({ team: req.team, event: req.event, limit: req.limit });
+    if (matchCount === 0) throw new AppError(404, "GRID_NO_MATCHES", "No finished, valid GRID games matched that team or event");
+    if (Buffer.byteLength(dataset) > this.config.IMPORT_MAX_BYTES) {
+      throw new AppError(413, "IMPORT_TOO_LARGE", "Too many games in one import; lower the limit");
+    }
+    const label = (req.team ?? req.event ?? "grid").replace(/[^A-Za-z0-9 _-]/g, "").trim().slice(0, 60) || "grid";
+    return this.createBatch(scope, { provider: GRID_PROVIDER_ID, format: "json", fileName: `GRID - ${label}.json`, content: dataset, isDemo: false }, meta);
   }
 
   async upload(scope: WorkspaceScope, file: UploadedImport, meta: RequestMeta): Promise<{ batch: ImportBatchDto; duplicate: boolean }> {

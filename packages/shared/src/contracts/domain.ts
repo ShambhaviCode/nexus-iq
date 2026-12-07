@@ -225,6 +225,24 @@ export const dataProviderSchema = z.object({
 });
 export type DataProviderDto = z.infer<typeof dataProviderSchema>;
 
+/** Import official GRID series (Sky's The Limit hackathon file feeds) by team and/or event. */
+export const gridImportRequestSchema = z
+  .object({
+    team: z.string().trim().min(2).max(80).optional(),
+    event: z.string().trim().min(2).max(120).optional(),
+    limit: z.number().int().min(1).max(60).default(20),
+  })
+  .refine((v) => v.team !== undefined || v.event !== undefined, { message: "Give a team or an event" });
+export type GridImportRequest = z.infer<typeof gridImportRequestSchema>;
+
+export const gridStatusSchema = z.object({
+  available: z.boolean(),
+  reason: z.string().nullable().optional(),
+  seriesCount: z.number().int(),
+  events: z.array(z.object({ event: z.string(), series: z.number().int() })),
+});
+export type GridStatusDto = z.infer<typeof gridStatusSchema>;
+
 // ── Draft scenarios ─────────────────────────────────────────────────────────
 
 export const draftScenarioSchema = z.object({

@@ -1,11 +1,13 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import {
   type CanonicalMatch,
+  type GridStatusDto,
   type MetricDefinition,
   type NormalizeResponse,
   type TeamComparison,
   type TeamMacroReport,
   type TeamScoutingReport,
+  gridStatusSchema,
   metricDefinitionSchema,
   normalizeResponseSchema,
   teamComparisonSchema,
@@ -29,6 +31,13 @@ export class AnalyticsRejectedError extends AppError {
     super(422, "ANALYTICS_REJECTED_INPUT", "The analytics service rejected the data");
   }
 }
+
+const gridDatasetSchema = z.object({
+  schemaVersion: z.literal("nexus.match-dataset/v1"),
+  dataset: z.record(z.string(), z.unknown()),
+  matches: z.array(z.unknown()),
+  seriesIds: z.array(z.string()),
+});
 
 /**
  * HTTP client for apps/analytics. Every response is validated against the shared contract so that a
@@ -54,6 +63,20 @@ export class AnalyticsClient {
 
   compare(teamIds: [string, string], matches: CanonicalMatch[]): Promise<TeamComparison> {
     return this.post("/v1/compare", { teamIds, matches }, teamComparisonSchema);
+  }
+
+  gridStatus(): Promise<GridStatusDto> {
+    return this.request("GET", "/v1/grid/status", undefined, gridStatusSchema);
+  }
+
+  /** Returns a nexus.match-dataset/v1 document converted from the licensed local GRID feeds. */
+  gridDataset(query: { team?: string; event?: string; limit: number }): Promise<{ dataset: string; matchCount: number; seriesCount: number }> {
+    return this.request("POST", "/v1/grid/dataset", query, gridDatasetSchema, 6).then((doc) => ({
+      // generatedAt is dropped so re-importing the same series is detected as a duplicate batch.
+      dataset: JSON.stringify({ schemaVersion: doc.schemaVersion, dataset: { ...doc.dataset, generatedAt: null }, matches: doc.matches }),
+      matchCount: doc.matches.length,
+      seriesCount: doc.seriesIds.length,
+    }));
   }
 
   catalog(): Promise<MetricDefinition[]> {

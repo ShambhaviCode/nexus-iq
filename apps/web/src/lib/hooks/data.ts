@@ -43,6 +43,18 @@ export function useLoadDemo(ws: string) {
   return useMutation({ mutationFn: () => endpoints.imports.loadDemo(ws), onSuccess: () => qc.invalidateQueries({ queryKey: qk.imports(ws) }) });
 }
 
+export function useLoadGrid(ws: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { team?: string; event?: string; limit: number }) => endpoints.imports.loadGrid(ws, body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.imports(ws) }),
+  });
+}
+
+export function useGridStatus(ws: string, enabled: boolean) {
+  return useQuery({ queryKey: [...qk.imports(ws), "grid-status"], queryFn: () => endpoints.imports.gridStatus(ws), enabled, staleTime: 60_000 });
+}
+
 export function useRetryImport(ws: string) {
   const qc = useQueryClient();
   return useMutation({ mutationFn: (importId: string) => endpoints.imports.retry(ws, importId), onSuccess: () => qc.invalidateQueries({ queryKey: qk.imports(ws) }) });

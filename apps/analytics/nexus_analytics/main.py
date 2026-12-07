@@ -12,6 +12,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+from .grid.api import GridDatasetRequest, GridStatus, grid_dataset, grid_status
 from .logging_config import configure_logging
 from .metrics.registry import catalog
 from .models import (
@@ -126,3 +127,13 @@ def macro_endpoint(body: TeamRequest) -> TeamMacroReport:
 @app.post("/v1/compare", response_model=TeamComparison, response_model_by_alias=True)
 def compare_endpoint(body: CompareRequest) -> TeamComparison:
     return comparison(body.matches, body.team_ids)
+
+
+@app.get("/v1/grid/status", response_model=GridStatus, response_model_by_alias=True)
+def grid_status_endpoint() -> GridStatus:
+    return grid_status()
+
+
+@app.post("/v1/grid/dataset")
+def grid_dataset_endpoint(body: GridDatasetRequest) -> dict[str, object]:
+    return grid_dataset(body)

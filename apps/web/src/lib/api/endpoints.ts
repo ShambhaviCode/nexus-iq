@@ -4,6 +4,7 @@ import {
   dataProviderSchema,
   dataQualityIssueSchema,
   draftScenarioSchema,
+  gridStatusSchema,
   importBatchSchema,
   intelligenceQuerySchema,
   intelligenceStatusSchema,
@@ -104,6 +105,8 @@ export const endpoints = {
       return api.upload(`${ws(id)}/imports`, form, importBatchSchema);
     },
     loadDemo: (id: string) => api.post(`${ws(id)}/imports/demo`, {}, importBatchSchema),
+    loadGrid: (id: string, body: { team?: string; event?: string; limit: number }) => api.post(`${ws(id)}/imports/grid`, body, importBatchSchema),
+    gridStatus: (id: string) => api.get(`${ws(id)}/data-providers/grid`, gridStatusSchema),
     retry: (id: string, importId: string) => api.post(`${ws(id)}/imports/${importId}/retry`, {}, importBatchSchema),
   },
   drafts: {
