@@ -45,3 +45,14 @@ Connect the repo, Amplify picks up `amplify.yml` (monorepo root `apps/web`). Set
 - Logs: pino JSON → CloudWatch (awslogs driver); every line carries `reqId`.
 - Traces: OpenTelemetry → ADOT collector sidecar or any OTLP endpoint (`OTEL_EXPORTER_OTLP_ENDPOINT`).
 - Errors: Sentry (`SENTRY_DSN`).
+
+## 8. Free hackathon demo (Render Blueprint)
+
+`render.yaml` deploys the demo on Render's free plan: web, API and analytics as Docker web services plus a free Key Value (Valkey) instance for Redis/BullMQ. AWS above remains the production path.
+
+1. Create a free PostgreSQL database (e.g. Neon) and copy its connection string (with `sslmode=require`). Free Render Postgres is not used because it expires after 30 days.
+2. Open `https://render.com/deploy?repo=https://github.com/ShambhaviCode/nexus-iq`, sign in with GitHub and apply the Blueprint.
+3. When prompted, paste `DATABASE_URL`. `ANTHROPIC_API_KEY` is optional; without it the AI coach shows its "not configured" state.
+4. The API applies migrations on start (`infrastructure/render/api.Dockerfile`), because free services have no pre-deploy jobs.
+
+Limits to know: free services sleep after 15 minutes idle and take about a minute to wake, so open the web, API (`/health/live`) and analytics (`/health`) URLs a few minutes before a demo. Free web services cannot receive private-network traffic, so the services call each other on their public `onrender.com` URLs; if Render adds a suffix to a service name, update `API_ORIGIN` (then redeploy the web service, as it is baked in at build), `CORS_ORIGINS` and `ANALYTICS_BASE_URL`. The analytics service is publicly reachable but stateless and holds no data.

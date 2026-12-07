@@ -1,0 +1,70 @@
+# Render Blueprint: free-tier demo deployment of NEXUS IQ (web + API + analytics + Key Value).
+# Production target remains AWS (docs/engineering/DEPLOYMENT.md); this is the low-cost hackathon demo.
+# PostgreSQL comes from DATABASE_URL (e.g. a free Neon database), because free Render Postgres expires after 30 days.
+# Free web services cannot receive private-network traffic, so services call each other on their public
+# onrender.com URLs. If Render adds a suffix to a service name, update API_ORIGIN, CORS_ORIGINS and ANALYTICS_BASE_URL.
+services:
+  - type: web
+    name: nexus-iq-web
+    runtime: docker
+    plan: free
+    dockerfilePath: ./infrastructure/docker/web.Dockerfile
+    dockerContext: .
+    healthCheckPath: /login
+    buildFilter:
+      paths: [apps/web/**, packages/shared/**, packages/draft-engine/**, packages/config/**, pnpm-lock.yaml, infrastructure/docker/web.Dockerfile]
+    envVars:
+      - key: PORT
+        value: "3000"
+      - key: API_ORIGIN # build arg: baked into the /api/* rewrite
+        value: https://nexus-iq-api.onrender.com
+
+  - type: web
+    name: nexus-iq-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./infrastructure/render/api.Dockerfile
+    dockerContext: .
+    healthCheckPath: /health/live
+    buildFilter:
+      paths: [apps/api/**, packages/**, pnpm-lock.yaml, apps/analytics/fixtures/demo/**, infrastructure/render/**]
+    envVars:
+      - key: PORT
+        value: "4000"
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        fromService: { type: keyvalue, name: nexus-iq-redis, property: connectionString }
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: CORS_ORIGINS
+        value: https://nexus-iq-web.onrender.com
+      - key: COOKIE_PATH_PREFIX # the web app proxies /api/* to this service
+        value: /api
+      - key: TRUST_PROXY_HOPS
+        value: "3"
+      - key: ANALYTICS_BASE_URL
+        value: https://nexus-iq-analytics.onrender.com
+      - key: ANALYTICS_TIMEOUT_MS # covers a free-tier cold start of the analytics service
+        value: "90000"
+      - key: ANTHROPIC_API_KEY # optional: without it the AI coach reports "not configured"
+        sync: false
+
+  - type: web
+    name: nexus-iq-analytics
+    runtime: docker
+    plan: free
+    dockerfilePath: ./infrastructure/docker/analytics.Dockerfile
+    dockerContext: ./apps/analytics
+    healthCheckPath: /health
+    buildFilter:
+      paths: [apps/analytics/**, infrastructure/docker/analytics.Dockerfile]
+    envVars:
+      - key: PORT
+        value: "8000"
+
+  - type: keyvalue
+    name: nexus-iq-redis
+    plan: free
+    ipAllowList: [] # private network only
+    maxmemoryPolicy: noeviction # required by BullMQ

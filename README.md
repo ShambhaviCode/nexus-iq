@@ -54,6 +54,8 @@ pnpm --filter @nexus/web test:e2e                   # Playwright: full user jour
 CI (`.github/workflows/ci.yml`) runs all of the above plus Prisma `migrate deploy` on an empty database, a schema-drift check and Docker image builds.
 
 ## Deployment
+
+Free demo: [Deploy to Render](https://render.com/deploy?repo=https://github.com/ShambhaviCode/nexus-iq) (needs a free Postgres `DATABASE_URL`; see DEPLOYMENT.md §8).
 AWS Amplify (web) + ECS Fargate (api, worker, analytics) + RDS + ElastiCache: [`docs/engineering/DEPLOYMENT.md`](docs/engineering/DEPLOYMENT.md).
 
 ## Data sources

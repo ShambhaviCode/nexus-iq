@@ -174,3 +174,4 @@ jobs:
       - run: docker build -f infrastructure/docker/api.Dockerfile --target migrator -t nexus-migrator:ci .
       - run: docker build -f infrastructure/docker/analytics.Dockerfile -t nexus-analytics:ci apps/analytics
       - run: docker build -f infrastructure/docker/web.Dockerfile -t nexus-web:ci .
+      - run: docker build -f infrastructure/render/api.Dockerfile -t nexus-api-render:ci .
