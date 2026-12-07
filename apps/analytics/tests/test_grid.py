@@ -168,6 +168,19 @@ def data_dir(tmp_path: Path) -> Path:
     return tmp_path
 
 
+def test_team_filter_matches_whole_words(tmp_path: Path) -> None:
+    (tmp_path / "lol").mkdir()
+    (tmp_path / "lol" / "series.csv").write_text(
+        HEADER
+        + "1,E,S,2026-01-01T00:00:00Z,T1 vs Gen.G,lol/a.jsonl.zst\n"
+        + "2,E,S,2026-01-02T00:00:00Z,KT1X vs Fnatic,lol/b.jsonl.zst\n",
+        encoding="utf-8",
+    )
+    catalog = GridCatalog(tmp_path)
+    assert [r.series_id for r in catalog.find(team="t1")] == ["1"]
+    assert [r.series_id for r in catalog.find(team="Gen.G")] == ["1"]
+
+
 def test_lane_geometry() -> None:
     assert lane_of(1200, 9000) == "top"
     assert lane_of(9000, 1200) == "bot"

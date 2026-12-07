@@ -5,7 +5,7 @@ export function Card({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="card"
-      className={cn("rounded-xl border border-border/80 bg-card/80 text-card-foreground shadow-[0_1px_0_0_oklch(1_0_0/0.04)_inset] backdrop-blur-sm", className)}
+      className={cn("glass rounded-2xl text-card-foreground", className)}
       {...props}
     />
   );

@@ -28,7 +28,7 @@ function WorkspaceSwitcher() {
   const all = useWorkspaces();
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className="flex w-full items-center justify-between gap-2 rounded-lg border border-border bg-card/70 px-3 py-2 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring" aria-label="Switch workspace">
+      <DropdownMenuTrigger className="glass flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring" aria-label="Switch workspace">
         <span className="min-w-0">
           <span className="block text-[10px] uppercase tracking-widest text-muted-foreground">Workspace</span>
           <span className="block truncate text-sm font-medium">{current.name}</span>
@@ -64,12 +64,12 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
             onClick={onNavigate}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "group relative flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground",
-              active && "bg-accent text-foreground",
+              "group relative flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-muted-foreground transition-all hover:translate-x-0.5 hover:bg-white/[0.04] hover:text-foreground",
+              active && "bg-gradient-to-r from-primary/[0.14] to-transparent text-foreground shadow-[inset_0_1px_0_0_oklch(1_0_0/0.05)]",
             )}
           >
-            {active ? <span className="absolute inset-y-2 left-0 w-0.5 rounded-full bg-primary" /> : null}
-            <Icon className={cn("size-4", active && "text-primary")} />
+            {active ? <span className="absolute inset-y-1.5 left-0 w-[3px] rounded-full bg-primary shadow-[0_0_12px_var(--primary)]" /> : null}
+            <Icon className={cn("size-4 transition-colors", active ? "text-primary drop-shadow-[0_0_6px_var(--primary)]" : "group-hover:text-primary/80")} />
             {label}
           </Link>
         );
@@ -81,11 +81,12 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
 export function AppShell({ children }: { children: ReactNode }) {
   const ws = useCurrentWorkspace();
   const overview = useOverview(ws.id);
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const sidebar = (onNavigate?: () => void) => (
     <div className="flex h-full flex-col gap-5 p-4">
       <Link href="/workspaces" className="px-1" onClick={onNavigate}>
-        <Logo />
+        <Logo animated />
       </Link>
       <WorkspaceSwitcher />
       <NavLinks onNavigate={onNavigate} />
@@ -103,7 +104,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-dvh">
-      <aside className="no-print sticky top-0 hidden h-dvh w-64 shrink-0 border-r border-border/70 bg-background/80 backdrop-blur lg:block">{sidebar()}</aside>
+      <aside className="no-print sticky top-0 hidden h-dvh w-64 shrink-0 border-r border-white/[0.06] bg-background/55 backdrop-blur-xl lg:block">{sidebar()}</aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="no-print sticky top-0 z-30 flex items-center justify-between border-b border-border/70 bg-background/80 px-4 py-3 backdrop-blur lg:hidden">
           <Logo />
@@ -122,7 +123,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
           </div>
         ) : null}
-        <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 md:px-8 md:py-8">{children}</main>
+        <main key={pathname} className="rise-in mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 md:px-8 md:py-8">{children}</main>
       </div>
     </div>
   );

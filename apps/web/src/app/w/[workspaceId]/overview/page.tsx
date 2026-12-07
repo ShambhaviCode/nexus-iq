@@ -15,6 +15,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useCan, useCurrentWorkspace } from "@/components/workspace-context";
 import { formatDate, pct } from "@/lib/format";
 import { useOverview, useTeams } from "@/lib/hooks/queries";
+import { comparePatch } from "@/lib/patch";
 
 function Kpi({ label, value, hint, delay }: { label: string; value: string; hint?: string; delay: number }) {
   return (
@@ -47,6 +48,8 @@ function CoverageBar({ label, n, total }: { label: string; n: number; total: num
   );
 }
 
+
+
 export default function OverviewPage() {
   const ws = useCurrentWorkspace();
   const canImport = useCan("ANALYST");
@@ -54,7 +57,7 @@ export default function OverviewPage() {
   const teams = useTeams(ws.id);
 
   const patchOption = useMemo(() => {
-    const patches = [...(overview.data?.coverage.patches ?? [])].reverse();
+    const patches = [...(overview.data?.coverage.patches ?? [])].sort((a, b) => comparePatch(a.patch, b.patch));
     return {
       grid: { left: 36, right: 12, top: 16, bottom: 28 },
       tooltip: { ...baseTooltip, trigger: "axis" },

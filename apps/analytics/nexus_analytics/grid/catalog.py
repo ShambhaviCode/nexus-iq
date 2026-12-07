@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -69,8 +70,9 @@ class GridCatalog:
             wanted = set(series_ids)
             rows = [r for r in rows if r.series_id in wanted]
         if team:
-            t = team.casefold()
-            rows = [r for r in rows if t in r.teams.casefold()]
+            # Whole-word match against each side's name, so "T1" does not match every team containing "t1".
+            pattern = re.compile(rf"(?<![\w.]){re.escape(team.strip())}(?![\w.])", re.IGNORECASE)
+            rows = [r for r in rows if any(pattern.search(side) for side in r.teams.split(" vs "))]
         if event:
             e = event.casefold()
             rows = [r for r in rows if e in r.event.casefold()]

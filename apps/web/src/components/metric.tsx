@@ -34,7 +34,7 @@ function valueTone(m: MetricResult): string {
 /** A single metric with its sample size, coverage and confidence — numbers never appear without provenance. */
 export function MetricCard({ m, className }: { m: MetricResult; className?: string }) {
   return (
-    <div className={cn("group relative flex flex-col gap-2 rounded-xl border border-border/80 bg-card/70 p-4 transition-colors hover:border-border", className)}>
+    <div className={cn("glass glow-hover group relative flex flex-col gap-2 overflow-hidden rounded-2xl p-4", className)}>
       <div className="flex items-start justify-between gap-2">
         <span className="text-xs text-muted-foreground">{m.label}</span>
         <Tooltip>
@@ -51,6 +51,14 @@ export function MetricCard({ m, className }: { m: MetricResult; className?: stri
       <div className={cn("tabular text-2xl font-semibold tracking-tight", valueTone(m), m.confidence === "medium" && "underline decoration-dotted decoration-muted-foreground/50 underline-offset-4")}>
         {formatMetric(m.value, m.unit)}
       </div>
+      {m.unit === "ratio" && m.value !== null ? (
+        <div className="h-1 overflow-hidden rounded-full bg-white/[0.06]" aria-hidden>
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-primary/70 to-primary shadow-[0_0_10px_var(--primary)] transition-[width] duration-700"
+            style={{ width: `${Math.max(2, Math.min(100, m.value * 100))}%` }}
+          />
+        </div>
+      ) : null}
       <div className="flex items-center justify-between gap-2">
         <Provenance m={m} />
         {m.confidence !== "high" ? <ConfidenceChip confidence={m.confidence} /> : null}

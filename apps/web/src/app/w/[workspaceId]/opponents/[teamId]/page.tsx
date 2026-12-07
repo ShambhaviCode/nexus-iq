@@ -22,6 +22,7 @@ import { ApiError } from "@/lib/api/client";
 import { formatDate, formatDuration, formatMetric } from "@/lib/format";
 import { useMacro, useScouting, useTeam } from "@/lib/hooks/queries";
 import { cn } from "@/lib/utils";
+import { patchSummary } from "@/lib/patch";
 
 const HEADLINE = [
   "results.win_rate",
@@ -111,7 +112,7 @@ function OverviewTab({ s, workspaceId }: { s: TeamScoutingReport; workspaceId: s
               </div>
               <div className="rounded-lg border border-border p-3">
                 <div className="text-muted-foreground">Patches</div>
-                <div className="mt-1 truncate text-base font-semibold">{s.window.patches.join(", ") || "—"}</div>
+                <div className="mt-1 truncate text-base font-semibold">{patchSummary(s.window.patches) || "—"}</div>
               </div>
             </div>
           </CardContent>

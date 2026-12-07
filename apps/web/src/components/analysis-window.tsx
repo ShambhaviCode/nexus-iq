@@ -1,6 +1,7 @@
 "use client";
 import { cn } from "@/lib/utils";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
+import { comparePatch } from "@/lib/patch";
 
 export interface WindowState {
   patches: string[];
@@ -9,7 +10,7 @@ export interface WindowState {
 
 /** Analysis window controls: patch toggles + "last N games". Changes refetch deterministic analytics. */
 export function AnalysisWindowControls({ available, value, onChange }: { available: string[]; value: WindowState; onChange: (w: WindowState) => void }) {
-  const toggle = (p: string) => onChange({ ...value, patches: value.patches.includes(p) ? value.patches.filter((x) => x !== p) : [...value.patches, p].sort() });
+  const toggle = (p: string) => onChange({ ...value, patches: value.patches.includes(p) ? value.patches.filter((x) => x !== p) : [...value.patches, p].sort(comparePatch) });
   return (
     <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Analysis window">
       <span className="text-[11px] uppercase tracking-wider text-muted-foreground">Patches</span>
@@ -21,7 +22,7 @@ export function AnalysisWindowControls({ available, value, onChange }: { availab
       >
         All
       </button>
-      {available.map((p) => (
+      {[...available].sort(comparePatch).map((p) => (
         <button
           key={p}
           type="button"

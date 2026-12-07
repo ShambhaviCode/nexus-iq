@@ -12,6 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useCurrentWorkspace } from "@/components/workspace-context";
 import { formatDate, initials, pct } from "@/lib/format";
 import { useTeams } from "@/lib/hooks/queries";
+import { patchSummary } from "@/lib/patch";
 
 type SortKey = "name" | "games" | "winrate" | "last";
 
@@ -100,7 +101,9 @@ export default function OpponentsPage() {
                             <span className="w-10 font-medium">{pct(t.wins, t.games)}</span>
                           </div>
                         </TableCell>
-                        <TableCell className="text-xs text-muted-foreground">{t.patches.join(", ")}</TableCell>
+                        <TableCell className="whitespace-nowrap text-xs text-muted-foreground" title={t.patches.join(", ")}>
+                          {patchSummary(t.patches)}
+                        </TableCell>
                         <TableCell className="text-right text-xs text-muted-foreground">{formatDate(t.lastPlayedAt)}</TableCell>
                       </TableRow>
                     );
