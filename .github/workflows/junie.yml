@@ -1,0 +1,32 @@
+# JetBrains Junie coding agent: mention @junie-agent in an issue or issue comment and Junie opens a PR.
+# Only the repository owner can trigger it (public repo: prevents strangers spending the Junie quota).
+# Requires the JUNIE_API_KEY repository secret (generate at https://junie.jetbrains.com/cli).
+name: Junie
+on:
+  issue_comment:
+    types: [created]
+  issues:
+    types: [opened, assigned]
+jobs:
+  junie:
+    if: |
+      github.event.sender.login == github.repository_owner && (
+        (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@junie-agent')) ||
+        (github.event_name == 'issues' && (contains(github.event.issue.body, '@junie-agent') || contains(github.event.issue.title, '@junie-agent')))
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Run Junie
+        id: junie
+        uses: JetBrains/junie-github-action@v1
+        with:
+          junie_api_key: ${{ secrets.JUNIE_API_KEY }}
