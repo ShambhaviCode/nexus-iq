@@ -48,6 +48,13 @@ describe(`auth (persistence=${process.env["TEST_PERSISTENCE"] ?? "memory"})`, ()
         .expect(409);
       expect(res.body.code).toBe("EMAIL_TAKEN");
     });
+
+    it("lets two different people register organizations with the same name", async () => {
+      const body = (email: string) => ({ email, password: "correct horse battery", displayName: "Coach", organizationName: "Cloud9 LoL Staff" });
+      await ctx.http().post("/v1/auth/register").set(CSRF).send(body("first@example.test")).expect(201);
+      const res = await ctx.http().post("/v1/auth/register").set(CSRF).send(body("second@example.test")).expect(201);
+      expect(res.body.user.email).toBe("second@example.test");
+    });
   });
 
   describe("login", () => {
